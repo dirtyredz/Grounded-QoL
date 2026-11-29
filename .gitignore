@@ -1,0 +1,34 @@
+# Built pak sets and release archives
+dist/
+*.pak
+*.ucas
+*.utoc
+*.zip
+
+# Local work dirs and logs (build work dir, owner-run logs)
+.tmp/
+*.log
+
+# Tool binaries: never commit. Fetch them per docs/TOOLS.md.
+tools/bin/
+*.exe
+*.dll
+
+# Extracted / dumped game assets (copyrighted game data): never commit.
+legacy/
+json/
+*.uasset
+*.uexp
+*.ubulk
+*.usmap
+
+# Structure-review gate markers and Docket local state
+.structure-review-pending*
+.structure-review-paused
+.docket/
+
+# OS / editor cruft
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp

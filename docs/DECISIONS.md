@@ -1,0 +1,37 @@
+# DECISIONS
+
+Choices worth not re-litigating, newest first.
+
+## 2026-11-29 - Scale item stack sizes by 4, leave the Single tier
+
+**Decision:** `zzGroundedQoL_P` patches the `StackSizes` map of `Blueprints/Global/GlobalItemData`: every tier
+is multiplied by `stackMultiplier` (4) except `StackSize.Single` (1), which marks unstackable gear.
+**Why:** one global table drives every item's stack size, and it survives to-zen with a clean import map.
+Multiplying `Single` would make tools and armour stack.
+
+## 2026-11-29 - Final pak set: storage via to-zen, BP via transplant
+
+**Decision:** Ship two paks. `zzGroundedQoL_P` = the 4 storage BPs + GlobalBuildingData + GlobalItemData built
+with retoc to-zen (no LiteData files, no RF_Public flag, no arc rewrite). `zzGroundedQoL_BP_P` = the stock
+`BP_SurvivalPlayerCharacter` zen chunk with hauling 20, StorageRadius 20000 and TypeRestrictedStorageRadius
+20000 patched in place (`tools/pak/transplant-bp.js`, numbers in `tools/pak/qol-values.json`).
+**Why:** to-zen corrupts that BP's import map (152 bogus imports); fixing arcs only cured the load hang. The
+stock chunk with same-size edits keeps its bundles, imports and arcs byte for byte. Verified in multiplayer
+(inventory, crafting, build click, hauling 20, radius, pallets 200, small storage 40, coziness).
+**Rejected:** fixing arcs after to-zen (imports still broken); keeping the LiteData files (damaged by to-zen,
+unused at runtime).
+
+## 2026-11-29 - Pak-only mod instead of a UE4SS script mod
+
+**Decision:** Set the values as cooked-asset defaults in a pak. Defer the pallet item-count display (needs new
+Blueprint/UI logic).
+**Why:** UE4SS auto-loaded on the multiplayer host crashes Grounded; late injection works but is fragile. Every
+value is a plain serialized default, editable without a usmap.
+**Rejected:** stale community paks (built for older assets, with bug reports); keeping UE4SS on the host.
+
+## 2026-11-29 - Build from the user's own game, ship no game data
+
+**Decision:** The repository contains patch tooling only. Paks are built locally from the installed game and
+are git-ignored.
+**Why:** a pak is derived from copyrighted game assets; a source-only repo avoids redistributing them.
+Whether binary releases are acceptable is open (see [../RELEASING.md](../RELEASING.md)).
