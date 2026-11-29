@@ -10,3 +10,4 @@ Capability inventory, 2026-11-29. Built from Steam build 18247588.
 | Coziness check radius 4000 | `zzGroundedQoL_P`, an added float property on `GlobalBuildingData`; verified in multiplayer | `tools/pak/patch-qol.js` |
 | 4x item stack size | `zzGroundedQoL_P` patches `GlobalItemData.StackSizes` x4 (Single = 1 left alone); import map clean, offline read-back passes, verified in multiplayer. Multiplier: `stackMultiplier` in `qol-values.json` | `tools/pak/patch-qol.js` |
 | Build, install, smoke test | `build-groundedqol.ps1` (read-back verified), `install-paks.ps1` (hash-verified, `-Undo`, `-DryRun`), `solo-test.ps1` | `scripts/` |
+| Optional no depth of field / motion blur | `install-paks.ps1 -NoDepthOfField` edits the per-user `Engine.ini` (`r.DepthOfFieldQuality=0`, `r.DefaultFeature.MotionBlur=0`); backup, idempotent, `-Undo`, `-DryRun`. In-game DOF has no Off; not in the paks | `scripts/install/install-paks.ps1` |

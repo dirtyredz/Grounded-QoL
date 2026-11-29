@@ -48,6 +48,22 @@ powershell -File scripts\install\install-paks.ps1 -GameDir "<GameDir>" -Undo
 
 This deletes exactly the six `zzGroundedQoL*` files from `Paks`.
 
+## Optional: turn off depth of field and motion blur (per PC)
+
+The in-game graphics menu only offers low/medium/high for depth of field (no Off), so distant or close objects
+can look blurry. This is the community-known `Engine.ini` method; it is **not** carried in the paks and it only
+affects the PC it is run on. With Grounded closed:
+
+```powershell
+powershell -File scriptsinstallinstall-paks.ps1 -NoDepthOfField            # add -DryRun to preview
+powershell -File scriptsinstallinstall-paks.ps1 -NoDepthOfField -Undo      # remove exactly what it added
+```
+
+It adds `r.DepthOfFieldQuality=0` and `r.DefaultFeature.MotionBlur=0` under `[/script/engine.renderersettings]`
+in `%LOCALAPPDATA%MaineSavedConfigWindowsNoEditorEngine.ini` (override with `-EngineIni <path>`), after
+saving `Engine.ini.bak-nodof` next to it. No pak files or game folder are needed, running it twice changes nothing,
+and the reticle and every other graphics setting are left alone. It refuses if either key is already set (merge by hand).
+
 ## Compatibility
 
 - **UE4SS and other mods that set the same values** (for example an orax-style QoL script): disable them while
