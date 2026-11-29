@@ -40,3 +40,11 @@ value is a plain serialized default, editable without a usmap.
 are git-ignored.
 **Why:** a pak is derived from copyrighted game assets; a source-only repo avoids redistributing them.
 Whether binary releases are acceptable is open (see [../RELEASING.md](../RELEASING.md)).
+
+## 2026-11-29 - The installer is standalone
+
+**Decision:** `scripts/install/install-paks.ps1` does not dot-source `scripts/lib/owner-run.ps1`; it carries its own
+small log/status helpers and writes one fixed log, `%TEMP%\grounded-qol-install.log`, overwritten each run.
+**Why:** it must work from a source zip or a bare folder holding the paks, where the shared lib and repo root may not
+exist. Known small duplication, accepted: the build-id check and the stock-paks guard repeat logic found in the build
+scripts.
