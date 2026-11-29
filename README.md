@@ -91,6 +91,19 @@ powershell -File scripts\install\install-paks.ps1 -FreePlace          # on (add 
 powershell -File scripts\install\install-paks.ps1 -FreePlace -Undo    # off: removes only the free placement files
 ```
 
+## Optional: free slope (experimental, per PC)
+
+A separate pak, `zzGroundedQoL_FreeSlope_P`, raises `MaxSlope` from 20 to 360 in 7 building tables, so the Too Steep
+block no longer stops placement on steep ground. Tested in game. The host probably re-checks placement, so install it
+on every PC in a multiplayer session. Ladder ground-snap (Ctrl+Z) is native code and not possible pak-only. It is never
+part of the main install; the pak files are provided separately (put them in `dist` or pass `-PakDir`). Close the
+game, then run one of:
+
+```powershell
+powershell -File scriptsinstallinstall-paks.ps1 -FreeSlope          # on (add -DryRun to preview)
+powershell -File scriptsinstallinstall-paks.ps1 -FreeSlope -Undo    # off: removes only the free slope files
+```
+
 ## Compatibility
 
 - **UE4SS and other mods that set the same values** (for example an orax-style QoL script): disable them while
