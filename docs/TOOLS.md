@@ -8,7 +8,7 @@ folder as `-ToolsDir` (default `C:\Tools\grounded`) and expects `retoc.exe` and 
 |---|---|---|---|
 | retoc | v0.1.5 | https://github.com/trumank/retoc/releases (asset `retoc_cli-x86_64-pc-windows-msvc.zip`) | zip sha256 `cc036b06ad3bdcf7003690b00d82719980c374e48a95bf0654f9959148d263aa` |
 | UAssetGUI | v1.1.0 | https://github.com/atenfyr/UAssetGUI/releases (`UAssetGUI.exe`) | needs the .NET 8 runtime |
-| Node | 22.x | https://nodejs.org | runs `tools/pak/*.js` |
+| Node | 22.x | https://nodejs.org | runs `tools/pak/*.js` (stdlib only; the crosshair pak needs retoc but not UAssetGUI) |
 
 Fetch (PowerShell, from anywhere):
 

@@ -9,4 +9,5 @@ All notable changes to Grounded QoL. Format: newest first.
 - Plank/stem storage 24/21 -> 40 and large pallets 60 -> 200, coziness range 4000 (`zzGroundedQoL_P`).
 - Item stack sizes x4 for every tier except Single (`zzGroundedQoL_P`); verified in multiplayer.
 - Optional `install-paks.ps1 -NoDepthOfField` (with `-Undo`, `-DryRun`): per-PC `Engine.ini` lines that turn off depth of field and motion blur; not part of the paks.
+- Optional per-PC triangle crosshair pak `zzGroundedQoL_Crosshair_P` (`build-crosshair.ps1`, `install-paks.ps1 -Crosshair` with `-Undo`, `-DryRun`); not part of the main install.
 - Built from Steam build 18247588.

@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-  Installs (or removes) the Grounded QoL paks: zzGroundedQoL_P and zzGroundedQoL_BP_P.
+  Installs (or removes) the Grounded QoL paks: zzGroundedQoL_P and zzGroundedQoL_BP_P (or, with -Crosshair, only the
+  optional zzGroundedQoL_Crosshair_P).
 
 .DESCRIPTION
   Copies both pak trios ({pak,ucas,utoc} each) from -PakDir into <GameDir>\Maine\Content\Paks and verifies every
@@ -9,6 +10,10 @@
   from -ExpectedBuild (the paks are whole-asset overrides built from one game build; pass -IgnoreBuild to skip the
   check, at your own risk). Warns about other installed paks that may conflict (Hauling*, other player-blueprint
   overrides). Does not touch UE4SS or any other mod: if you use UE4SS mods that set the same values, disable them.
+  Optional per-PC pak: -Crosshair installs (or with -Undo removes) only zzGroundedQoL_Crosshair_P, the white triangle
+  reticle (client-side cosmetic; each PC chooses). The main set is neither installed nor touched with it, and the
+  main install never includes it. Same checks as the main install (game not running, files present, hash-verified
+  copy, build id).
   Optional per-PC tweak, separate from the paks: -NoDepthOfField adds r.DepthOfFieldQuality=0 and
   r.DefaultFeature.MotionBlur=0 under [/script/engine.renderersettings] in the per-user Engine.ini (the in-game
   setting has no Off). It needs no pak files and no game folder; it makes Engine.ini.bak-nodof first, is
@@ -30,6 +35,8 @@
   Apply (or with -Undo, remove) the Engine.ini depth of field and motion blur lines instead of installing paks.
 .PARAMETER EngineIni
   Engine.ini to edit with -NoDepthOfField (default %LOCALAPPDATA%\Maine\Saved\Config\WindowsNoEditor\Engine.ini).
+.PARAMETER Crosshair
+  Install (or with -Undo, remove) only the optional crosshair pak zzGroundedQoL_Crosshair_P (build it with scripts\pak\build-crosshair.ps1).
 .PARAMETER Undo
   Remove the paks (or, with -NoDepthOfField, the Engine.ini lines) instead of installing.
 .PARAMETER DryRun
@@ -42,6 +49,7 @@ param(
     [string]$ExpectedBuild = '18247588',
     [switch]$IgnoreBuild,
     [switch]$NoDepthOfField,
+    [switch]$Crosshair,
     [string]$EngineIni = (Join-Path $env:LOCALAPPDATA 'Maine\Saved\Config\WindowsNoEditor\Engine.ini'),
     [switch]$Undo,
     [switch]$DryRun
@@ -66,8 +74,10 @@ function Finish([int]$code, [string]$why) {
 try {
     $pakNames = 'zzGroundedQoL_P', 'zzGroundedQoL_BP_P'
     $exts = 'pak', 'ucas', 'utoc'
+    if ($Crosshair -and $NoDepthOfField) { Finish 1 '-Crosshair and -NoDepthOfField are separate; run them one at a time.' }
+    if ($Crosshair) { $pakNames = @('zzGroundedQoL_Crosshair_P') }
     $mode = if ($Undo) { 'undo' } elseif ($DryRun) { 'dry run' } else { 'install' }
-    Say "Grounded QoL $(if ($NoDepthOfField) { 'no depth of field' } else { 'paks' }) ($mode)"
+    Say "Grounded QoL $(if ($NoDepthOfField) { 'no depth of field' } elseif ($Crosshair) { 'crosshair pak' } else { 'paks' }) ($mode)"
 
     if ($NoDepthOfField) {
         $begin = '; GroundedQoL NoDepthOfField begin'
@@ -133,7 +143,7 @@ try {
         $PakDir = if (Test-Path -LiteralPath $dist) { $dist } else { $PSScriptRoot }
     }
     foreach ($n in $pakNames) { foreach ($e in $exts) {
-        if (-not (Test-Path -LiteralPath (Join-Path $PakDir "$n.$e"))) { Finish 1 "Missing $n.$e in $PakDir (build it with scripts\pak\build-groundedqol.ps1)." }
+        if (-not (Test-Path -LiteralPath (Join-Path $PakDir "$n.$e"))) { Finish 1 "Missing $n.$e in $PakDir (build it with scripts\pak\$(if ($Crosshair) { 'build-crosshair.ps1' } else { 'build-groundedqol.ps1' }))." }
     } }
 
     $acf = Join-Path (Split-Path -Parent (Split-Path -Parent $GameDir)) 'appmanifest_962130.acf'

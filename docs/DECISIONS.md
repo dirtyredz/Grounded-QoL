@@ -2,6 +2,11 @@
 
 Choices worth not re-litigating, newest first.
 
+## 2026-11-29 - Optional crosshair: the triangle ships, plus and dot dropped
+
+**Decision:** the optional per-client `zzGroundedQoL_Crosshair_P` ships one reticle, a white upward triangle with a black outline (tip on the aim point). A plus and a dot were tried and dropped.
+**Why:** the triangle reads best; it is a cosmetic each PC opts into, so it stays out of the main paks and out of the main install.
+
 ## 2026-11-29 - Scale item stack sizes by 4, leave the Single tier
 
 **Decision:** `zzGroundedQoL_P` patches the `StackSizes` map of `Blueprints/Global/GlobalItemData`: every tier
