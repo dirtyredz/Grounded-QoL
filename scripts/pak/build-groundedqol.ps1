@@ -122,7 +122,7 @@ $utoc = Join-Path $dist "$PakName.utoc"
 Get-ChildItem -LiteralPath $dist -Filter "$PakName.*" -ErrorAction SilentlyContinue | Remove-Item -Force
 Step 'to-zen' (Invoke-Native $retoc @('to-zen', '--version', 'UE4_27', $pack, $utoc) $work)
 # BP_SurvivalPlayerCharacter cannot go through to-zen (corrupt import map); patch the stock chunk instead.
-# transplant-bp.js verifies the result itself (retoc verify, readback, only the two value edits differ from stock).
+# transplant-bp.js verifies the result itself (retoc verify, readback, only the three value edits differ from stock).
 Step 'transplant BP' (Invoke-Native $node @($transplant, '--out', $dist, '--name', $BpName, '--paks', $paks, '--retoc', $retoc) $work)
 foreach ($n in $PakName, $BpName) {
   foreach ($ext in 'pak', 'ucas', 'utoc') {

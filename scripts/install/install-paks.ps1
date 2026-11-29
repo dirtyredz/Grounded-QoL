@@ -20,7 +20,7 @@
   idempotent, and -Undo with it removes exactly the lines it added (marker comments bracket them). It refuses if
   Grounded is running, or if the file already sets either key (merge by hand). Nothing else in Engine.ini or any
   other settings file is touched.
-  Runs from any directory. Log: %TEMP%\grounded-qol-install-<timestamp>.log. Ends "OK (exit 0) log: <path>" or
+  Runs from any directory. Log: %TEMP%\grounded-qol-install.log (overwritten each run). Ends "OK (exit 0) log: <path>" or
   "FAILED (exit N) log: <path>". Exit codes: 0 done (or dry run completed), 1 prerequisite refused, 2 failure.
 
 .PARAMETER PakDir
@@ -57,7 +57,8 @@ param(
 Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
-$log = Join-Path $env:TEMP ("grounded-qol-install-{0}-{1}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'), $PID)
+$log = Join-Path $env:TEMP 'grounded-qol-install.log'
+Set-Content -LiteralPath $log -Value '' -Encoding UTF8   # one fixed log, overwritten each run
 function Say([string]$m) {
     $line = '{0} {1}' -f (Get-Date -Format 'HH:mm:ss'), $m
     Write-Host $line

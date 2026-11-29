@@ -3,18 +3,15 @@
   Shared plumbing for owner-run PowerShell scripts (dot-source it; it defines functions only).
 
 .DESCRIPTION
-  Vendored shared plumbing, version 1.0.0. Extend through your own scripts rather than editing this file.
+  Vendored shared plumbing. Extend through your own scripts rather than editing this file.
 
   Responsibilities: repo root found from $PSScriptRoot (walks up to the nearest .git or STRUCTURE.md, so a source zip works too;
   never the caller's cwd), a timestamped log under <repo>\.tmp\owner-runs\, tool lookup, child-process
-  capture, secret redaction, and the one final status line
+  capture, and the one final status line
   "OK (exit 0) log: <path>" / "FAILED (exit N) log: <path>".
 
-  Functions: Initialize-OwnerRun, Write-Log, Complete-OwnerRun, Find-Tool, Invoke-Native, Add-LogSecret.
+  Functions: Initialize-OwnerRun, Write-Log, Complete-OwnerRun, Find-Tool, Invoke-Native.
 #>
-$script:OwnerRunVersion = '1.0.0'
-$script:Secrets = @()
-
 function Initialize-OwnerRun([string]$Name) {
   $dir = $PSScriptRoot
   while ($dir -and -not ((Test-Path -LiteralPath (Join-Path $dir '.git')) -or (Test-Path -LiteralPath (Join-Path $dir 'STRUCTURE.md')))) {
@@ -28,18 +25,8 @@ function Initialize-OwnerRun([string]$Name) {
   $script:LogFile = Join-Path $logDir "$Name-$stamp-$PID.log"
 }
 
-# Register a value that must never reach the log or console (tokens, passwords).
-function Add-LogSecret([string]$Value) {
-  if ($Value -and $Value.Length -ge 4) { $script:Secrets += $Value }
-}
-
-function Hide-Secrets([string]$Text) {
-  foreach ($secret in ($script:Secrets | Sort-Object Length -Descending)) { $Text = $Text.Replace($secret, '[REDACTED]') }
-  return $Text
-}
-
 function Write-Log([string]$Message) {
-  $line = '{0} {1}' -f (Get-Date -Format 'HH:mm:ss'), (Hide-Secrets $Message)
+  $line = '{0} {1}' -f (Get-Date -Format 'HH:mm:ss'), $Message
   Write-Host $line
   Add-Content -LiteralPath $script:LogFile -Value $line -Encoding UTF8
 }

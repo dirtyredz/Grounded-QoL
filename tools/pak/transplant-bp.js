@@ -2,8 +2,7 @@
 // Why: retoc to-zen corrupts this package (384 bundles, From=-1 arcs, 152 bogus "UnknownExport" imports).
 // Here the stock chunk (bundles, import map, arcs) is kept byte-for-byte; only three same-size values change.
 //   node tools/pak/transplant-bp.js --out <dir> [--name zzGroundedQoL_BP_P] [--paks <Paks dir>] [--retoc <retoc.exe>]
-//                                   [--hauling 20] [--radius 20000] [--typeradius 20000]
-// Defaults: paks = the Steam game Paks dir, retoc = C:\Tools\grounded\retoc.exe; hauling/radius come from
+// Defaults: paks = the Steam game Paks dir, retoc = C:\Tools\grounded\retoc.exe; the hauling and radius values come from
 // qol-values.json (the one place for these numbers). Output <out>/<name>.{pak,ucas,utoc}. Ends "OK" or "FAILED" (exit 2).
 // The container id is derived from <name> by retoc and written into the header chunk, so any name works.
 const fs = require('fs'), path = require('path'), cp = require('child_process');
@@ -14,18 +13,15 @@ const retoc = arg('retoc', 'C:\\Tools\\grounded\\retoc.exe');
 const BP_ID = 'aee653a2e9c280ed'; // chunk-id hex of /Game/Blueprints/Player/BP_SurvivalPlayerCharacter
 const STUB = Buffer.from('CgAAAC4uLy4uLy4uLwAAAAAAAAAAAAAAAAABAAAAcgAAAAAAAAAIAAAAAAAAAAX+QFdTFm8SVVnnyaxVhlTxB8fpAQAAAHoAAAAAAAAABAAAAAAAAACQacp450UKKFFzQxs+UsXCUpnkcwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADhEm9aCwAAAAAAAAAAAAAAcgAAAAAAAACs6Ff8Bop5HKMkqZ44TwYp0YxsTQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', 'base64'); // empty .pak stub; identical for every container name
 const EDITS = [ // export, property, stock value, qol-values.json key
-  { exp: 'HaulingComponent', prop: 'Capacity', base: 5, float: false, key: 'hauling', val: arg('hauling') },
-  { exp: 'ProximityInventoryComponent', prop: 'StorageRadius', base: 2000, float: true, key: 'storageRadius', val: arg('radius') },
-  { exp: 'ProximityInventoryComponent', prop: 'TypeRestrictedStorageRadius', base: 4000, float: true, key: 'typeRestrictedRadius', val: arg('typeradius') },
+  { exp: 'HaulingComponent', prop: 'Capacity', base: 5, float: false, key: 'hauling' },
+  { exp: 'ProximityInventoryComponent', prop: 'StorageRadius', base: 2000, float: true, key: 'storageRadius' },
+  { exp: 'ProximityInventoryComponent', prop: 'TypeRestrictedStorageRadius', base: 4000, float: true, key: 'typeRestrictedRadius' },
 ];
 const fail = (m) => { console.error('FAILED: ' + m); process.exit(2); };
 const run = (...a) => { const r = cp.spawnSync(retoc, a, { encoding: 'utf8', maxBuffer: 1 << 28 }); if (r.status !== 0) fail('retoc ' + a[0] + ': ' + (r.stderr || r.stdout)); return r.stdout + r.stderr; };
-if (!out) fail('usage: --out <dir> [--name N] [--paks D] [--hauling N] [--radius N]');
+if (!out) fail('usage: --out <dir> [--name N] [--paks D]');
 const values = JSON.parse(fs.readFileSync(path.join(__dirname, 'qol-values.json'), 'utf8'));
-for (const e of EDITS) {
-  if (e.val === undefined) e.val = values[e.key];
-  e.val = Number(e.val);
-}
+for (const e of EDITS) e.val = Number(values[e.key]);
 fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(out, '.work-'));
 const le = (h) => h.match(/../g).reverse().join(''); // u64 hex <-> chunk-id hex (byte reversal)

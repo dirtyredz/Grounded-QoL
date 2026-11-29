@@ -14,7 +14,7 @@ tooling and the living docs. No game assets, built paks or tool binaries are eve
 - `scripts/install/` - `install-paks.ps1`: install or remove the six pak files (or, with `-Crosshair`, the three crosshair files), hash-verified, `-DryRun`.
 - `scripts/test/` - `solo-test.ps1`: solo launch smoke test with UE4SS off; restores afterwards.
 - `scripts/lib/` - `owner-run.ps1`: vendored logging and OK/FAILED plumbing the build and test scripts dot-source.
-- `tools/pak/` - `patch-qol.js` (declarative patch table, patcher, verifier), `transplant-bp.js` (patches the stock player-blueprint chunk in place), `qol-values.json` (the hauling, radius and stack numbers), `transplant-crosshair.js` + `crosshair-art.js` + `dxt.js` (the optional crosshair pak: in-place chunk edits, generated artwork, DXT5/PNG helpers).
+- `tools/pak/` - `patch-qol.js` (declarative patch table, patcher, verifier), `transplant-bp.js` (patches the stock player-blueprint chunk in place), `qol-values.json` (the hauling, radius and stack numbers), `transplant-crosshair.js` + `crosshair-art.js` + `dxt.js` (the optional crosshair pak: in-place chunk edits, generated artwork, DXT5 mip locator).
 
 Ignored local data: `dist/`, `.tmp/` (build work dir, logs), `tools/bin/`, extracted assets, `.docket/`.
 
