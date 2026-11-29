@@ -55,14 +55,28 @@ can look blurry. This is the community-known `Engine.ini` method; it is **not** 
 affects the PC it is run on. With Grounded closed:
 
 ```powershell
-powershell -File scriptsinstallinstall-paks.ps1 -NoDepthOfField            # add -DryRun to preview
-powershell -File scriptsinstallinstall-paks.ps1 -NoDepthOfField -Undo      # remove exactly what it added
+powershell -File scripts\install\install-paks.ps1 -NoDepthOfField            # add -DryRun to preview
+powershell -File scripts\install\install-paks.ps1 -NoDepthOfField -Undo      # remove exactly what it added
 ```
 
 It adds `r.DepthOfFieldQuality=0` and `r.DefaultFeature.MotionBlur=0` under `[/script/engine.renderersettings]`
-in `%LOCALAPPDATA%MaineSavedConfigWindowsNoEditorEngine.ini` (override with `-EngineIni <path>`), after
+in `%LOCALAPPDATA%\Maine\Saved\Config\WindowsNoEditor\Engine.ini` (override with `-EngineIni <path>`), after
 saving `Engine.ini.bak-nodof` next to it. No pak files or game folder are needed, running it twice changes nothing,
 and the reticle and every other graphics setting are left alone. It refuses if either key is already set (merge by hand).
+
+## Optional: triangle crosshair (per PC)
+
+A separate pak, `zzGroundedQoL_Crosshair_P`, replaces the reticle with a white upward triangle with a 4 px black
+outline, its tip on the aim point. It is a client-side cosmetic: each player chooses for their own PC, and it is
+never part of the main install. It works with the in-game **Reticle Size** and **Reticle Opacity** options (the stock
+default opacity of 0.2 is very faint; raise it from low values). It changes only texture pixels plus in-place edits of
+`UI_Crosshair`, and it also changes the look of the turret reticle.
+
+```powershell
+powershell -File scripts\pak\build-crosshair.ps1 -GameDir "<GameDir>"                  # stock-only Paks copy, like the main build
+powershell -File scripts\install\install-paks.ps1 -Crosshair -GameDir "<GameDir>"        # add -DryRun to preview
+powershell -File scripts\install\install-paks.ps1 -Crosshair -Undo -GameDir "<GameDir>"  # removes only the crosshair pak
+```
 
 ## Compatibility
 

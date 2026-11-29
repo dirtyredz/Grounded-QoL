@@ -78,3 +78,12 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
   different `.ucas`/`.utoc` bytes (same sizes, same read-back; the `.pak` stub and the transplanted BP pak are
   stable). -> A release must ship the binaries that were tested in game, not a fresh rebuild; record their SHA256
   in the release notes and have `install-paks.ps1` verify against those.
+
+## Crosshair pak
+
+- **Outer-opacity cap.** The stock `UI_Crosshair` ubergraph sets the black outline opacity to MapRange(ReticleOpacity, 0..1 -> 0..0.5), so the outline never exceeds half the inner opacity. The transplant patches that cap constant 0.5 -> 1.0 in place (exactly one occurrence, or it fails).
+- **Tint multiplies.** The widget tint multiplies the texture colour, so the inner texture is pre-compensated (27/31, 59/63, 31/31) to show near white under the default cream tint; other themes and hit tints still multiply on top.
+- **Default ReticleOpacity is 0.2.** The first versions looked blurry because the inner shape was drawn at 20% and the outline at 10%; raise Reticle Opacity in game from low values.
+- **to-zen splits the export bundles of `UI_Crosshair`**, so the asset cannot go through to-zen; it is transplanted from the stock chunk like the player BP (same-size edits only).
+- **The pak stub must be the stock 347-byte empty `.pak`**, identical for every container name; the transplant writes it.
+- **DXT 4x4 cell constraint.** DXT5 stores binary alpha per texel but one flat colour per 4x4 block, so shapes must be authored in cells that fit. The textures are 128 px and the widget box is 64 px, so 1 screen px = 2x2 texels; authoring every pixel as a 2x2 texel block makes a pixel centre sample two identical texel pairs, which gives hard, exact edges and exact diagonals.
