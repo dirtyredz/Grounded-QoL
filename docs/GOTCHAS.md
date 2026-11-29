@@ -74,3 +74,7 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
   otherwise.
 - **Hauling_P (Nexus mod 72, 2022 BP) crashes on world load with the current game build.** Cause unknown; it
   also overrides `BP_SurvivalPlayerCharacter`, so do not install it with ours.
+- **retoc to-zen output is not deterministic.** -> Two rebuilds of `zzGroundedQoL_P` from identical inputs gave
+  different `.ucas`/`.utoc` bytes (same sizes, same read-back; the `.pak` stub and the transplanted BP pak are
+  stable). -> A release must ship the binaries that were tested in game, not a fresh rebuild; record their SHA256
+  in the release notes and have `install-paks.ps1` verify against those.
