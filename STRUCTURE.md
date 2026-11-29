@@ -11,7 +11,7 @@ tooling and the living docs. No game assets, built paks or tool binaries are eve
 - `docs/` - architecture, decisions, features, gotchas, roadmap, testing and toolchain (`TOOLS.md`).
 - `docs/items/` - Docket work items; change through `dk` only.
 - `scripts/pak/` - `build-groundedqol.ps1`: re-runnable build of both paks (extract, patch, repack, transplant, read-back) into ignored `dist/`; `build-crosshair.ps1`: builds the optional crosshair pak there too.
-- `scripts/install/` - `install-paks.ps1`: install or remove the six pak files (or, with `-Crosshair` / `-FreePlace`, only the optional pak trios), hash-verified, `-DryRun`.
+- `scripts/install/` - `install-paks.ps1`: install or remove the six pak files (or, with `-Crosshair` / `-FreePlace` / `-FreeSlope`, only the optional pak trios), hash-verified, `-DryRun`.
 - `scripts/test/` - `solo-test.ps1`: solo launch smoke test with UE4SS off; restores afterwards.
 - `scripts/lib/` - `owner-run.ps1`: vendored logging and OK/FAILED plumbing the build and test scripts dot-source.
 - `tools/pak/` - `patch-qol.js` (declarative patch table, patcher, verifier), `transplant-bp.js` (patches the stock player-blueprint chunk in place), `qol-values.json` (the hauling, radius and stack numbers), `transplant-crosshair.js` + `crosshair-art.js` + `dxt.js` (the optional crosshair pak: in-place chunk edits, generated artwork, DXT5 mip locator).
