@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  Installs (or removes) the Grounded QoL paks: zzGroundedQoL_P and zzGroundedQoL_BP_P (or, with -Crosshair, only the
-  optional zzGroundedQoL_Crosshair_P).
+  Installs (or removes) the Grounded QoL paks: zzGroundedQoL_P and zzGroundedQoL_BP_P (or, with -Crosshair and/or
+  -FreePlace, only those optional paks).
 
 .DESCRIPTION
   Copies both pak trios ({pak,ucas,utoc} each) from -PakDir into <GameDir>\Maine\Content\Paks and verifies every
@@ -14,6 +14,9 @@
   reticle (client-side cosmetic; each PC chooses). The main set is neither installed nor touched with it, and the
   main install never includes it. Same checks as the main install (game not running, files present, hash-verified
   copy, build id).
+  Optional experimental pak: -FreePlace installs (or with -Undo removes) only zzGroundedQoL_FreePlace_P, which loosens
+  terrain-penetration limits for buildables. Same checks and the same separation from the main set as -Crosshair; it is
+  the on/off switch for testing (game closed). It may be combined with -Crosshair. The pak files are provided separately.
   Optional per-PC tweak, separate from the paks: -NoDepthOfField adds r.DepthOfFieldQuality=0 and
   r.DefaultFeature.MotionBlur=0 under [/script/engine.renderersettings] in the per-user Engine.ini (the in-game
   setting has no Off). It needs no pak files and no game folder; it makes Engine.ini.bak-nodof first, is
@@ -37,6 +40,8 @@
   Engine.ini to edit with -NoDepthOfField (default %LOCALAPPDATA%\Maine\Saved\Config\WindowsNoEditor\Engine.ini).
 .PARAMETER Crosshair
   Install (or with -Undo, remove) only the optional crosshair pak zzGroundedQoL_Crosshair_P (build it with scripts\pak\build-crosshair.ps1).
+.PARAMETER FreePlace
+  Install (or with -Undo, remove) only the optional experimental free placement pak zzGroundedQoL_FreePlace_P.
 .PARAMETER Undo
   Remove the paks (or, with -NoDepthOfField, the Engine.ini lines) instead of installing.
 .PARAMETER DryRun
@@ -50,6 +55,7 @@ param(
     [switch]$IgnoreBuild,
     [switch]$NoDepthOfField,
     [switch]$Crosshair,
+    [switch]$FreePlace,
     [string]$EngineIni = (Join-Path $env:LOCALAPPDATA 'Maine\Saved\Config\WindowsNoEditor\Engine.ini'),
     [switch]$Undo,
     [switch]$DryRun
@@ -76,9 +82,14 @@ try {
     $pakNames = 'zzGroundedQoL_P', 'zzGroundedQoL_BP_P'
     $exts = 'pak', 'ucas', 'utoc'
     if ($Crosshair -and $NoDepthOfField) { Finish 1 '-Crosshair and -NoDepthOfField are separate; run them one at a time.' }
-    if ($Crosshair) { $pakNames = @('zzGroundedQoL_Crosshair_P') }
+    if ($FreePlace -and $NoDepthOfField) { Finish 1 '-FreePlace and -NoDepthOfField are separate; run them one at a time.' }
+    if ($Crosshair -or $FreePlace) {
+        $pakNames = @()
+        if ($Crosshair) { $pakNames += 'zzGroundedQoL_Crosshair_P' }
+        if ($FreePlace) { $pakNames += 'zzGroundedQoL_FreePlace_P' }
+    }
     $mode = if ($Undo) { 'undo' } elseif ($DryRun) { 'dry run' } else { 'install' }
-    Say "Grounded QoL $(if ($NoDepthOfField) { 'no depth of field' } elseif ($Crosshair) { 'crosshair pak' } else { 'paks' }) ($mode)"
+    Say "Grounded QoL $(if ($NoDepthOfField) { 'no depth of field' } elseif ($Crosshair -or $FreePlace) { ($pakNames -join ' + ') } else { 'paks' }) ($mode)"
 
     if ($NoDepthOfField) {
         $begin = '; GroundedQoL NoDepthOfField begin'
@@ -144,7 +155,7 @@ try {
         $PakDir = if (Test-Path -LiteralPath $dist) { $dist } else { $PSScriptRoot }
     }
     foreach ($n in $pakNames) { foreach ($e in $exts) {
-        if (-not (Test-Path -LiteralPath (Join-Path $PakDir "$n.$e"))) { Finish 1 "Missing $n.$e in $PakDir (build it with scripts\pak\$(if ($Crosshair) { 'build-crosshair.ps1' } else { 'build-groundedqol.ps1' }))." }
+        if (-not (Test-Path -LiteralPath (Join-Path $PakDir "$n.$e"))) { Finish 1 "Missing $n.$e in $PakDir (build it with scripts\pak\$(if ($FreePlace) { 'the separately provided free placement files' } elseif ($Crosshair) { 'build-crosshair.ps1' } else { 'build-groundedqol.ps1' }))." }
     } }
 
     $acf = Join-Path (Split-Path -Parent (Split-Path -Parent $GameDir)) 'appmanifest_962130.acf'

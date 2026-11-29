@@ -78,6 +78,19 @@ powershell -File scripts\install\install-paks.ps1 -Crosshair -GameDir "<GameDir>
 powershell -File scripts\install\install-paks.ps1 -Crosshair -Undo -GameDir "<GameDir>"  # removes only the crosshair pak
 ```
 
+## Optional: free placement (experimental, per PC)
+
+A separate pak, `zzGroundedQoL_FreePlace_P`, loosens the terrain-penetration limits for buildables that inherit the
+default, so they can be placed more freely. It is experimental and may do nothing for pieces that carry their own
+settings, such as ladders. It is never part of the main install; the pak files are not in this repo yet (the tooling
+is not promoted), so they are provided separately: put them in `dist\` or pass `-PakDir`. To compare on and off, close
+the game, then run one of:
+
+```powershell
+powershell -File scripts\install\install-paks.ps1 -FreePlace          # on (add -DryRun to preview)
+powershell -File scripts\install\install-paks.ps1 -FreePlace -Undo    # off: removes only the free placement files
+```
+
 ## Compatibility
 
 - **UE4SS and other mods that set the same values** (for example an orax-style QoL script): disable them while
