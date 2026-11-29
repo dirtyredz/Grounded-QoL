@@ -9,6 +9,12 @@
   from -ExpectedBuild (the paks are whole-asset overrides built from one game build; pass -IgnoreBuild to skip the
   check, at your own risk). Warns about other installed paks that may conflict (Hauling*, other player-blueprint
   overrides). Does not touch UE4SS or any other mod: if you use UE4SS mods that set the same values, disable them.
+  Optional per-PC tweak, separate from the paks: -NoDepthOfField adds r.DepthOfFieldQuality=0 and
+  r.DefaultFeature.MotionBlur=0 under [/script/engine.renderersettings] in the per-user Engine.ini (the in-game
+  setting has no Off). It needs no pak files and no game folder; it makes Engine.ini.bak-nodof first, is
+  idempotent, and -Undo with it removes exactly the lines it added (marker comments bracket them). It refuses if
+  Grounded is running, or if the file already sets either key (merge by hand). Nothing else in Engine.ini or any
+  other settings file is touched.
   Runs from any directory. Log: %TEMP%\grounded-qol-install-<timestamp>.log. Ends "OK (exit 0) log: <path>" or
   "FAILED (exit N) log: <path>". Exit codes: 0 done (or dry run completed), 1 prerequisite refused, 2 failure.
 
@@ -20,8 +26,12 @@
   Steam build id the paks were built from (default 18247588).
 .PARAMETER IgnoreBuild
   Skip the build id check.
+.PARAMETER NoDepthOfField
+  Apply (or with -Undo, remove) the Engine.ini depth of field and motion blur lines instead of installing paks.
+.PARAMETER EngineIni
+  Engine.ini to edit with -NoDepthOfField (default %LOCALAPPDATA%\Maine\Saved\Config\WindowsNoEditor\Engine.ini).
 .PARAMETER Undo
-  Remove the paks instead of installing them.
+  Remove the paks (or, with -NoDepthOfField, the Engine.ini lines) instead of installing.
 .PARAMETER DryRun
   Print the plan; change nothing.
 #>
@@ -31,6 +41,8 @@ param(
     [string]$GameDir = 'C:\Program Files (x86)\Steam\steamapps\common\Grounded',
     [string]$ExpectedBuild = '18247588',
     [switch]$IgnoreBuild,
+    [switch]$NoDepthOfField,
+    [string]$EngineIni = (Join-Path $env:LOCALAPPDATA 'Maine\Saved\Config\WindowsNoEditor\Engine.ini'),
     [switch]$Undo,
     [switch]$DryRun
 )
@@ -55,7 +67,51 @@ try {
     $pakNames = 'zzGroundedQoL_P', 'zzGroundedQoL_BP_P'
     $exts = 'pak', 'ucas', 'utoc'
     $mode = if ($Undo) { 'undo' } elseif ($DryRun) { 'dry run' } else { 'install' }
-    Say "Grounded QoL paks ($mode)"
+    Say "Grounded QoL $(if ($NoDepthOfField) { 'no depth of field' } else { 'paks' }) ($mode)"
+
+    if ($NoDepthOfField) {
+        $begin = '; GroundedQoL NoDepthOfField begin'
+        $end = '; GroundedQoL NoDepthOfField end'
+        $section = '[/script/engine.renderersettings]'
+        $keys = 'r.DepthOfFieldQuality=0', 'r.DefaultFeature.MotionBlur=0'
+        if (-not (Test-Path -LiteralPath $EngineIni)) { Finish 1 "Engine.ini not found: $EngineIni (pass -EngineIni)" }
+        if (Get-Process -Name 'Maine*' -ErrorAction SilentlyContinue) { Finish 1 'Grounded is running; close it first.' }
+        $bytes = [IO.File]::ReadAllBytes($EngineIni)
+        $skip = if ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) { 3 } else { 0 }
+        $text = (New-Object Text.UTF8Encoding($false)).GetString($bytes, $skip, $bytes.Length - $skip)
+        $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $eb = [regex]::Escape($begin); $ee = [regex]::Escape($end)
+        if ($Undo) {
+            if (-not $text.Contains($begin)) { Finish 0 "Nothing to remove: no GroundedQoL block in $EngineIni" }
+            $new = [regex]::Replace($text, "(?m)^$eb[^\r\n]*\r?\n(?:(?!$ee)[^\r\n]*\r?\n)*$ee[^\r\n]*(\r?\n|\z)", '')
+        } else {
+            if ($text.Contains($begin)) { Finish 0 "Already applied: $EngineIni" }
+            $sec = [regex]::Match($text, '(?mi)^[ \t]*' + [regex]::Escape($section) + '[ \t]*(?=\r?$)')
+            if ($sec.Success) {
+                $after = $sec.Index + $sec.Length
+                $rest = $text.Substring($after)
+                $next = [regex]::Match($rest, '(?m)^\[')
+                $body = if ($next.Success) { $rest.Substring(0, $next.Index) } else { $rest }
+                foreach ($k in $keys) {
+                    $name = $k.Split('=')[0]
+                    if ($body -match ('(?mi)^\s*' + [regex]::Escape($name) + '\s*=')) { Finish 1 "$name is already set under $section; merge by hand." }
+                }
+                $new = $text.Substring(0, $after) + $nl + $begin + $nl + ($keys -join $nl) + $nl + $end + $rest
+            } else {
+                $new = $text + $(if ($text.Length -eq 0 -or $text.EndsWith("`n")) { '' } else { $nl }) + $begin + $nl + $section + $nl + ($keys -join $nl) + $nl + $end + $nl
+            }
+        }
+        if ($DryRun) {
+            Say "DRY RUN: would $(if ($Undo) { 'remove' } else { 'add' }) the GroundedQoL NoDepthOfField block in $EngineIni"
+            Finish 0 'Dry run: nothing changed.'
+        }
+        $bak = "$EngineIni.bak-nodof"
+        if (-not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $EngineIni -Destination $bak; Say "backup  $bak" }
+        $out = (New-Object Text.UTF8Encoding($false)).GetBytes($new)
+        if ($skip) { $out = [byte[]](0xEF, 0xBB, 0xBF) + $out }
+        [IO.File]::WriteAllBytes($EngineIni, $out)
+        Finish 0 "$(if ($Undo) { 'Removed from' } else { 'Applied to' }) $EngineIni"
+    }
 
     $paks = Join-Path $GameDir 'Maine\Content\Paks'
     if (-not (Test-Path -LiteralPath $paks)) { Finish 1 "Paks folder not found: $paks (pass -GameDir)" }
