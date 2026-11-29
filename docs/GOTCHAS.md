@@ -1,0 +1,76 @@
+# GOTCHAS
+
+Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 18247588.
+
+## Assets and properties (the QoL values)
+
+| Value | Asset (`/Game/...`) | Export / property | Base |
+|---|---|---|---|
+| Hauling 20 | `Blueprints/Player/BP_SurvivalPlayerCharacter` | `HaulingComponent.Capacity` (Int) | 5 |
+| Grass Plank storage 40 | `Blueprints/Items/Buildings/Storage/BP_PlankStorage` | `Default__BP_PlankStorage_C.Capacity` | 24 |
+| Weed Stem storage 40 | `.../Storage/BP_LogStorage` | `.Capacity` | 21 |
+| Large Plank Pallet 200 | `.../Storage/BP_PlankStorage_Tier3` | `.Capacity` | 60 |
+| Large Stem Pallet 200 | `.../Storage/BP_LogStorage_Tier3` | `.Capacity` | 60 |
+| StorageRadius 20000 | `Blueprints/Player/BP_SurvivalPlayerCharacter` | `ProximityInventoryComponent.StorageRadius` (Float) | 2000 |
+| Pallet build radius 20000 | `Blueprints/Player/BP_SurvivalPlayerCharacter` | `ProximityInventoryComponent.TypeRestrictedStorageRadius` (Float) | 4000 |
+| CozinessRange 4000 | `Blueprints/Global/GlobalBuildingData` | `GlobalBuildingData.CozinessCheckRadius` (Float) | not serialized (native 2000) |
+| Stack sizes x4 | `Blueprints/Global/GlobalItemData` | `StackSizes` (tag -> int map) | Default 10, Ammo 30, Single 1, Food 5, Resource 10, LargeResource 5, UpgradeStones 99 |
+
+- **Hauling is edited only in the BP.** -> The six `LD_SurvivalPlayerCharacter*` LiteData files also carry
+  `Capacity = 5` but are not read at runtime (see Build). -> Edit only `BP_SurvivalPlayerCharacter`; the
+  five variant player BPs inherit from the parent.
+- **Coziness is an ADDED property, not an edited one.** -> `GlobalBuildingData` does not serialize
+  `CozinessCheckRadius` (it uses the native default). -> Add a new FloatProperty tag **and** the
+  name-map entry (clone an existing FloatProperty). Verified in multiplayer.
+- **Pallets have a separate radius.** -> `TypeRestrictedStorageRadius` (plank/stem pallet build range) is a
+  different field from `StorageRadius`. -> Both are raised in the BP transplant (`typeRestrictedRadius` in
+  `qol-values.json`).
+- **Storage LiteData has no Capacity.** -> Only the four storage BPs need editing.
+- **The Single stack tier is left at 1.** -> It marks unstackable gear. -> The patch scales every other tier.
+- **No .usmap needed.** -> Assets use tagged properties (no `PKG_UnversionedProperties`). -> Run
+  UAssetGUI with `VER_UE4_27` and no mappings.
+- **retoc input is the Paks directory.** -> `global.utoc` is required; pointing at one utoc fails
+  every asset. -> `retoc to-legacy --version UE4_27 -f <name> "<Paks dir>" <out>`.
+
+## Testing
+
+- **Test with UE4SS disabled.** -> A script mod that writes the same values at runtime masks whether the pak
+  worked. -> Rename `Maine\Binaries\Win64\dwmapi.dll` to `dwmapi.dll.off` for the test.
+- **Hauling bonus.** -> Mutation bonuses add to the base capacity; check the bonus still adds on top of 20.
+
+## Game patches
+
+- **Rebuild after every game patch.** -> The BP pak is a whole-asset override of the player blueprint; a
+  stale override reverts or breaks newer asset changes (community hauling-pak bug reports). -> Re-run the
+  build script against the new game assets; never ship a pak built from an older build. The build script
+  checks the stock baseline values and records the Steam build id in `dist\zzGroundedQoL_P.build.txt`.
+
+## Multiplayer
+
+- **UE4SS on the host crashes hosting.** -> Known UE4SS-for-Grounded bug. -> This mod needs no UE4SS; keep
+  it off on the host.
+- **Every player installs the same two pak sets.**
+
+## Build
+
+- **retoc to-zen corrupts BP_SurvivalPlayerCharacter's import map.** -> 152 imports come out as
+  `UnknownExport` and hash to one bogus value (`bb87456e1e092ef9`; 1018 vs 793 stock imports), plus 384 bundles
+  and From=-1 export-bundle arcs (a load deadlock). Any to-zen BP breaks inventory and crafting and crashes on
+  chest builds (seen in multiplayer). Fixing only the arcs cured the load hang, not this. -> The BP is never built
+  by to-zen: `tools/pak/transplant-bp.js` takes the stock BP chunk and edits the value bytes in place (same
+  size), under its own pak `zzGroundedQoL_BP_P`. Values live in `tools/pak/qol-values.json`.
+- **The six LD_SurvivalPlayerCharacter* files are damaged by to-zen too and are not read at runtime** (the
+  hauling edit there did nothing), so they are not in the pak. Same for the `RF_Public` workaround, which only
+  existed to get the BP and LD files through one to-zen.
+- **The storage BPs, GlobalBuildingData and GlobalItemData survive to-zen** (no bogus imports). Do not add other
+  assets to to-zen without checking their import map against stock.
+- **The pak container id depends on the pak name.** -> The transplant writes it into the header chunk, so a
+  rename needs a rebuild, not a file rename.
+- **Read-back needs the game's `global.utoc/.ucas` next to the built pak.** -> retoc cannot open a container
+  alone. -> The build script copies them into a temp dir.
+- **Build only against a Paks folder with no zz*/Hauling* container.** -> An installed override makes retoc
+  extract patched assets and the baseline check fails. -> Build with `-GameDir` pointing at a stock-only copy
+  (hardlinks of `pakchunk0-WindowsNoEditor.*` and `global.*` under `Maine\Content\Paks`); the script refuses
+  otherwise.
+- **Hauling_P (Nexus mod 72, 2022 BP) crashes on world load with the current game build.** Cause unknown; it
+  also overrides `BP_SurvivalPlayerCharacter`, so do not install it with ours.

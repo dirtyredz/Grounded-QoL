@@ -1,0 +1,12 @@
+# FEATURES
+
+Capability inventory, 2026-11-29. Built from Steam build 18247588.
+
+| Capability | Status / evidence | Where |
+|---|---|---|
+| Hauling capacity 5 -> 20 | `zzGroundedQoL_BP_P`, stock-chunk transplant; verified in multiplayer | `tools/pak/transplant-bp.js`, `tools/pak/qol-values.json` |
+| Storage radius 2000 -> 20000, pallet build radius (`TypeRestrictedStorageRadius`) 4000 -> 20000 | `zzGroundedQoL_BP_P`; verified in multiplayer | same |
+| Storage 40/40 and large pallets 200/200 | `zzGroundedQoL_P`, four storage BPs via to-zen; verified in multiplayer. The pallet *visual* may still show the stock amount | `tools/pak/patch-qol.js` |
+| Coziness check radius 4000 | `zzGroundedQoL_P`, an added float property on `GlobalBuildingData`; verified in multiplayer | `tools/pak/patch-qol.js` |
+| 4x item stack size | `zzGroundedQoL_P` patches `GlobalItemData.StackSizes` x4 (Single = 1 left alone); import map clean, offline read-back passes, verified in multiplayer. Multiplier: `stackMultiplier` in `qol-values.json` | `tools/pak/patch-qol.js` |
+| Build, install, smoke test | `build-groundedqol.ps1` (read-back verified), `install-paks.ps1` (hash-verified, `-Undo`, `-DryRun`), `solo-test.ps1` | `scripts/` |

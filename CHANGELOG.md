@@ -1,0 +1,11 @@
+# Changelog
+
+All notable changes to Grounded QoL. Format: newest first.
+
+## Unreleased
+
+- Hauling capacity 5 -> 20 (`zzGroundedQoL_BP_P`).
+- Storage radius 2000 -> 20000 and pallet build radius 4000 -> 20000 (`zzGroundedQoL_BP_P`).
+- Plank/stem storage 24/21 -> 40 and large pallets 60 -> 200, coziness range 4000 (`zzGroundedQoL_P`).
+- Item stack sizes x4 for every tier except Single (`zzGroundedQoL_P`); verified in multiplayer.
+- Built from Steam build 18247588.
