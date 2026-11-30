@@ -1,86 +1,150 @@
-// transplant-bp.js - build a BP-only pak by patching the STOCK BP_SurvivalPlayerCharacter zen chunk in place.
-// Why: retoc to-zen corrupts this package (384 bundles, From=-1 arcs, 152 bogus "UnknownExport" imports).
-// Here the stock chunk (bundles, import map, arcs) is kept byte-for-byte; only three same-size values change.
+// transplant-bp.js - build a pak by patching STOCK zen chunks in place (player BP, death pack, backpack UI).
+// Why: retoc to-zen corrupts BP_SurvivalPlayerCharacter (384 bundles, From=-1 arcs, 152 bogus "UnknownExport" imports)
+// and splits widget bundles. Here each stock chunk (bundles, import map, arcs) is kept byte-for-byte; only listed
+// same-size values change. The table ASSETS below is the whole patch; numbers come from qol-values.json.
 //   node tools/pak/transplant-bp.js --out <dir> [--name zzGroundedQoL_BP_P] [--paks <Paks dir>] [--retoc <retoc.exe>]
-// Defaults: paks = the Steam game Paks dir, retoc = C:\Tools\grounded\retoc.exe; the hauling and radius values come from
-// qol-values.json (the one place for these numbers). Output <out>/<name>.{pak,ucas,utoc}. Ends "OK" or "FAILED" (exit 2).
-// The container id is derived from <name> by retoc and written into the header chunk, so any name works.
+// Defaults: paks = the Steam game Paks dir, retoc = C:\Tools\grounded\retoc.exe. Output <out>/<name>.{pak,ucas,utoc}.
+// Ends "OK" or "FAILED" (exit 2). The container id is derived from <name> by retoc and written into the header chunk.
 const fs = require('fs'), path = require('path'), cp = require('child_process');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const out = arg('out'), name = arg('name', 'zzGroundedQoL_BP_P');
 const paks = arg('paks', 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Grounded\\Maine\\Content\\Paks');
 const retoc = arg('retoc', 'C:\\Tools\\grounded\\retoc.exe');
-const BP_ID = 'aee653a2e9c280ed'; // chunk-id hex of /Game/Blueprints/Player/BP_SurvivalPlayerCharacter
 const STUB = Buffer.from('CgAAAC4uLy4uLy4uLwAAAAAAAAAAAAAAAAABAAAAcgAAAAAAAAAIAAAAAAAAAAX+QFdTFm8SVVnnyaxVhlTxB8fpAQAAAHoAAAAAAAAABAAAAAAAAACQacp450UKKFFzQxs+UsXCUpnkcwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADhEm9aCwAAAAAAAAAAAAAAcgAAAAAAAACs6Ff8Bop5HKMkqZ44TwYp0YxsTQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', 'base64'); // empty .pak stub; identical for every container name
-const EDITS = [ // export, property, stock value, qol-values.json key
-  { exp: 'HaulingComponent', prop: 'Capacity', base: 5, float: false, key: 'hauling' },
-  { exp: 'ProximityInventoryComponent', prop: 'StorageRadius', base: 2000, float: true, key: 'storageRadius' },
-  { exp: 'ProximityInventoryComponent', prop: 'TypeRestrictedStorageRadius', base: 4000, float: true, key: 'typeRestrictedRadius' },
-  { exp: 'InventoryComponent', prop: 'MaxSize', base: 40, float: false, key: 'backpackSlots' },
-];
 const fail = (m) => { console.error('FAILED: ' + m); process.exit(2); };
 const run = (...a) => { const r = cp.spawnSync(retoc, a, { encoding: 'utf8', maxBuffer: 1 << 28 }); if (r.status !== 0) fail('retoc ' + a[0] + ': ' + (r.stderr || r.stdout)); return r.stdout + r.stderr; };
 if (!out) fail('usage: --out <dir> [--name N] [--paks D]');
-const values = JSON.parse(fs.readFileSync(path.join(__dirname, 'qol-values.json'), 'utf8'));
-for (const e of EDITS) e.val = Number(values[e.key]);
+
+// ---- the patch table -------------------------------------------------------------------------------------------
+const V = JSON.parse(fs.readFileSync(path.join(__dirname, 'qol-values.json'), 'utf8'));
+const slots = Number(V.backpackSlots);
+if (!(slots >= 40 && slots % 10 === 0)) fail('backpackSlots must be a multiple of 10, at least 40 (rows of 10)');
+const rows = slots / 10, shift = (rows - 4) * 90; // stock: 4 rows, one row = 90 px on the main screen
+const deathPack = slots + 10; // stock pack holds the 40-slot backpack + 10 gear
+const i32hex = (n) => { const x = Buffer.alloc(4); x.writeInt32LE(n); return x.toString('hex'); };
+// tag edit: export (name as in the legacy asset, e.g. CanvasPanelSlot_3), property, Int|Float, stock value, new value
+const tag = (exp, prop, type, base, val) => ({ exp, what: exp + '.' + prop + ' ' + base + ' -> ' + val, prop, type, base, val });
+// byte edit: export, stock hex, new hex (same length)
+const bytes = (exp, what, from, to) => ({ exp, what: exp + ' ' + what, from: Buffer.from(from, 'hex'), to: Buffer.from(to, 'hex') });
+const pack = (p, id, base) => ({ path: p, id, edits: [tag('InventoryComponent', 'MaxSize', 'Int', base, deathPack)] });
+const LD = 'LiteData/Blueprints/Items/';
+const ASSETS = [
+  { path: 'Blueprints/Player/BP_SurvivalPlayerCharacter', id: 'aee653a2e9c280ed', edits: [
+    tag('HaulingComponent', 'Capacity', 'Int', 5, V.hauling),
+    tag('ProximityInventoryComponent', 'StorageRadius', 'Float', 2000, V.storageRadius),
+    tag('ProximityInventoryComponent', 'TypeRestrictedStorageRadius', 'Float', 4000, V.typeRestrictedRadius),
+    tag('InventoryComponent', 'MaxSize', 'Int', 40, slots),
+  ] },
+  // death pack: the BP and all five LiteData twins (which one spawns is unknown; base 50, gendered 40)
+  pack('Blueprints/Items/BP_Backpack_Player', 'b97a16a7cff7442f', 50),
+  pack(LD + 'LD_Backpack_Player', '18a92b6691be446d', 50),
+  pack(LD + 'LD_Backpack_Player_Female01', 'c19502879ad2d9e1', 40),
+  pack(LD + 'LD_Backpack_Player_Female02', '347afe19f8cc8b6a', 40),
+  pack(LD + 'LD_Backpack_Player_Male01', '63bb9487f5f32529', 40),
+  pack(LD + 'LD_Backpack_Player_Male02', '9f6df4f60a6c3ca1', 40),
+  { path: 'UI/UI_InventoryInterface', id: 'fbdb927e1b2eca63', edits: [
+    bytes('ExecuteUbergraph_UI_InventoryInterface', 'PopulateItemGrid(IntConst 4, IntConst 10) -> (' + rows + ', 10)', '1d040000001d0a000000', '1d' + i32hex(rows) + '1d0a000000'),
+    tag('CanvasPanelSlot_3', 'Top', 'Float', -232, -232 - shift), // ItemGridInvalidationBox grows upward
+    tag('CanvasPanelSlot_3', 'Bottom', 'Float', 360, 360 + shift),
+    tag('CanvasPanelSlot_16', 'Top', 'Float', -424.54052734375, -424.54052734375 - shift), // BackpackHeader
+    tag('CanvasPanelSlot_21', 'Top', 'Float', -427.20001220703125, -427.20001220703125 - shift), // InvalidationBox_17
+  ] },
+  { path: 'UI/UI_InventoryGridSection_Backpack', id: '9e45bc2e3edf0236', edits: [tag('PlayerInventoryGrid', 'MaxRows', 'Int', 4, rows)] },
+];
+
+// ---- zen chunk mechanics ---------------------------------------------------------------------------------------
 fs.mkdirSync(out, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(out, '.work-'));
 const le = (h) => h.match(/../g).reverse().join(''); // u64 hex <-> chunk-id hex (byte reversal)
-
-// 1. stock BP chunk + stock container header
 const stockUtoc = path.join(paks, 'pakchunk0-WindowsNoEditor.utoc');
-const chunkFile = path.join(tmp, 'bp.chunk'), hdrFile = path.join(tmp, 'stock.hdr');
-run('get', stockUtoc, BP_ID + '00000002', chunkFile);
-const hdrLine = run('list', stockUtoc).split(/\r?\n/).find((l) => /ContainerHeader/.test(l));
-if (!hdrLine) fail('stock container header not found');
-run('get', stockUtoc, hdrLine.trim().split(/\s+/)[1], hdrFile);
-const stock = fs.readFileSync(chunkFile), b = Buffer.from(stock);
+const onlyOnce = (reg, pat) => { const at = reg.indexOf(pat); return at >= 0 && reg.indexOf(pat, at + 1) < 0 ? at : -1; };
 
-// 2. locate exports by name (zen name map) and their data in bundle order
-const u32 = (o) => b.readUInt32LE(o);
-const S = { nameOff: u32(24), nameSize: u32(28), hashSize: u32(36), exportOff: u32(44), bundlesOff: u32(48), graphOff: u32(52), graphSize: u32(56) };
-const nExp = (S.bundlesOff - S.exportOff) / 72, nNames = (S.hashSize - 8) / 8;
-const names = []; let o = S.nameOff;
-for (let i = 0; i < nNames; i++) { let n = b.readInt16BE(o); o += 2; if (n < 0) { n = -n; names.push(b.toString('utf16le', o, o + 2 * n)); o += 2 * n; } else { names.push(b.toString('latin1', o, o + n)); o += n; } }
-if (o - S.nameOff !== S.nameSize) fail('name map parse mismatch');
-const size = [], nameIx = [];
-for (let i = 0; i < nExp; i++) { size.push(Number(b.readBigUInt64LE(S.exportOff + 72 * i + 8))); nameIx.push(u32(S.exportOff + 72 * i + 16)); }
-o = S.bundlesOff; let sum = 0;
-while (sum < nExp * 2) { sum += u32(o + 4); o += 8; }
-let p = S.graphOff + S.graphSize; const pos = [];
-for (let i = 0; i < sum; i++, o += 8) if (u32(o + 4) === 1) { pos[u32(o)] = p; p += size[u32(o)]; }
-if (p !== stock.length) fail('export data does not end at chunk end');
-
-// 3. same-size in-place edits; tag = size 4, arrayIndex 0, hasGuid 0, value (13 bytes), must occur exactly once
-for (const e of EDITS) {
-  const ix = names.indexOf(e.exp), hits = nameIx.map((n, i) => (n === ix ? i : -1)).filter((i) => i >= 0);
-  if (ix < 0 || hits.length !== 1) fail(e.exp + ': export matched ' + hits.length + ' times');
-  const pat = Buffer.alloc(13); pat.writeInt32LE(4, 0); e.float ? pat.writeFloatLE(e.base, 9) : pat.writeInt32LE(e.base, 9);
-  const reg = b.subarray(pos[hits[0]], pos[hits[0]] + size[hits[0]]), at = reg.indexOf(pat);
-  if (at < 0 || reg.indexOf(pat, at + 1) >= 0) fail(e.exp + '.' + e.prop + ': stock value ' + e.base + ' not found exactly once (game patched? update table)');
-  e.at = pos[hits[0]] + at + 9;
-  e.float ? b.writeFloatLE(e.val, e.at) : b.writeInt32LE(e.val, e.at);
-  console.log('patched ' + e.exp + '.' + e.prop + ' ' + e.base + ' -> ' + e.val + ' @' + e.at);
+// parse a zen package chunk: name map, export names (legacy style Name_N), export data ranges in bundle order
+function parseZen(b) {
+  const u32 = (o) => b.readUInt32LE(o);
+  const S = { nameOff: u32(24), nameSize: u32(28), hashSize: u32(36), exportOff: u32(44), bundlesOff: u32(48), graphOff: u32(52), graphSize: u32(56) };
+  const nExp = (S.bundlesOff - S.exportOff) / 72, nNames = (S.hashSize - 8) / 8;
+  const names = []; let o = S.nameOff;
+  for (let i = 0; i < nNames; i++) { let n = b.readInt16BE(o); o += 2; if (n < 0) { n = -n; names.push(b.toString('utf16le', o, o + 2 * n)); o += 2 * n; } else { names.push(b.toString('latin1', o, o + n)); o += n; } }
+  if (o - S.nameOff !== S.nameSize) fail('name map parse mismatch');
+  const exps = [];
+  for (let i = 0; i < nExp; i++) {
+    const e = S.exportOff + 72 * i, num = u32(e + 20);
+    exps.push({ size: Number(b.readBigUInt64LE(e + 8)), name: names[u32(e + 16)] + (num ? '_' + (num - 1) : '') });
+  }
+  o = S.bundlesOff; let sum = 0;
+  while (sum < nExp * 2) { sum += u32(o + 4); o += 8; }
+  let p = S.graphOff + S.graphSize;
+  for (let i = 0; i < sum; i++, o += 8) if (u32(o + 4) === 1) { exps[u32(o)].pos = p; p += exps[u32(o)].size; }
+  if (p !== b.length) fail('export data does not end at chunk end');
+  return { names, exps };
 }
-const diff = []; for (let i = 0; i < b.length; i++) if (b[i] !== stock[i]) diff.push(i);
-if (b.length !== stock.length || diff.some((i) => !EDITS.some((e) => i >= e.at && i < e.at + 4))) fail('unexpected byte difference');
-console.log('chunk differs from stock in ' + diff.length + ' bytes, all inside the ' + EDITS.length + ' edited values; size unchanged (' + b.length + ')');
 
-// 4. container header = stock store entry for the BP (2 bundles, 126 imported ids, load order) under this container's id
-const sh = fs.readFileSync(hdrFile);
-let q = 12; for (let k = 0; k < 2; k++) q += 4 + sh.readInt32LE(q);
-const nIds = sh.readUInt32LE(q); q += 4; let idx = -1;
-for (let i = 0; i < nIds; i++) if (sh.readBigUInt64LE(q + 8 * i).toString(16).padStart(16, '0') === le(BP_ID)) { idx = i; break; }
-if (idx < 0) fail('BP not in stock container header');
-const e0 = q + 8 * nIds + 4 + 32 * idx, num = sh.readUInt32LE(e0 + 24), offs = sh.readUInt32LE(e0 + 28);
-const entry = Buffer.alloc(32 + 8 * num);
-sh.copy(entry, 0, e0, e0 + 24); entry.writeUInt32LE(num, 24); entry.writeUInt32LE(8, 28);
-for (let k = 0; k < num; k++) sh.copy(entry, 32 + 8 * k, e0 + 24 + offs + 8 * k, e0 + 32 + offs + 8 * k);
+// tag = Name FName, Type FName, Size 4, ArrayIndex 0, HasGuid 0, value; must occur exactly once in the export
+function tagPattern(names, e, value) {
+  const ni = names.indexOf(e.prop), ti = names.indexOf(e.type + 'Property');
+  if (ni < 0 || ti < 0) fail(e.what + ': property or type name not in the name map');
+  const p = Buffer.alloc(29); p.writeUInt32LE(ni, 0); p.writeUInt32LE(ti, 8); p.writeInt32LE(4, 16);
+  e.type === 'Float' ? p.writeFloatLE(value, 25) : p.writeInt32LE(value, 25);
+  return p;
+}
+
+function patchAsset(a) {
+  const file = path.join(tmp, a.id + '.chunk');
+  run('get', stockUtoc, a.id + '00000002', file);
+  const stock = fs.readFileSync(file), b = Buffer.from(stock), z = parseZen(b), ranges = [];
+  for (const e of a.edits) {
+    const hits = z.exps.filter((x) => x.name === e.exp);
+    if (hits.length !== 1) fail(a.path + ' ' + e.exp + ': export matched ' + hits.length + ' times');
+    const x = hits[0], reg = b.subarray(x.pos, x.pos + x.size);
+    const from = e.from || tagPattern(z.names, e, e.base), to = e.to || tagPattern(z.names, e, e.val);
+    if (from.length !== to.length) fail(e.what + ': edit changes size');
+    const at = onlyOnce(reg, from);
+    if (at < 0) fail(a.path + ' ' + e.what + ': stock pattern not found exactly once (game patched? update table)');
+    to.copy(b, x.pos + at); ranges.push([x.pos + at, x.pos + at + to.length]);
+    console.log('patched ' + path.basename(a.path) + ' ' + e.what + ' @' + (x.pos + at));
+  }
+  let diff = 0;
+  for (let i = 0; i < b.length; i++) if (b[i] !== stock[i]) { diff++; if (!ranges.some(([s, t]) => i >= s && i < t)) fail(a.path + ': unexpected byte difference @' + i); }
+  console.log(path.basename(a.path) + ': ' + diff + ' bytes differ from stock, all inside the ' + a.edits.length + ' edits; size unchanged (' + b.length + ')');
+  a.data = b;
+}
+
+// container header: the stock store entry of every asset (bundles, imported ids, load order) under this container's id
+function storeEntries() {
+  const hdrLine = run('list', stockUtoc).split(/\r?\n/).find((l) => /ContainerHeader/.test(l));
+  if (!hdrLine) fail('stock container header not found');
+  const hdrFile = path.join(tmp, 'stock.hdr'); run('get', stockUtoc, hdrLine.trim().split(/\s+/)[1], hdrFile);
+  const sh = fs.readFileSync(hdrFile);
+  let q = 12; for (let k = 0; k < 2; k++) q += 4 + sh.readInt32LE(q);
+  const nIds = sh.readUInt32LE(q); q += 4;
+  const ids = []; for (let i = 0; i < nIds; i++) ids.push(sh.readBigUInt64LE(q + 8 * i).toString(16).padStart(16, '0'));
+  const heads = [], datas = [];
+  for (const a of ASSETS) {
+    const idx = ids.indexOf(le(a.id));
+    if (idx < 0 || ids.indexOf(le(a.id), idx + 1) >= 0) fail(a.path + ' not in the stock container header exactly once');
+    const e0 = q + 8 * nIds + 4 + 32 * idx, num = sh.readUInt32LE(e0 + 24), offs = sh.readUInt32LE(e0 + 28);
+    heads.push(sh.subarray(e0, e0 + 24)); datas.push({ num, ids: sh.subarray(e0 + 24 + offs, e0 + 24 + offs + 8 * num) });
+  }
+  // entry table first, then each entry's imported-id array; offsets are relative to the entry's array field (+24)
+  const n = ASSETS.length, table = Buffer.alloc(32 * n); let dataOff = 32 * n;
+  heads.forEach((h, k) => { h.copy(table, 32 * k); table.writeUInt32LE(datas[k].num, 32 * k + 24); table.writeUInt32LE(dataOff - (32 * k + 24), 32 * k + 28); dataOff += datas[k].ids.length; });
+  return Buffer.concat([table, ...datas.map((d) => d.ids)]);
+}
+
+// ---- build ---------------------------------------------------------------------------------------------------
+ASSETS.forEach(patchAsset);
+const entries = storeEntries();
 const u = (n) => { const x = Buffer.alloc(4); x.writeUInt32LE(n); return x; };
-const mkHeader = (cidLE) => Buffer.concat([Buffer.from(cidLE, 'hex'), u(1), u(0), u(8), Buffer.from('000064c100000000', 'hex'), u(1), Buffer.from(BP_ID, 'hex'), u(entry.length), entry, Buffer.alloc(8)]);
+const mkHeader = (cidLE) => Buffer.concat([Buffer.from(cidLE, 'hex'), u(ASSETS.length), u(0), u(8), Buffer.from('000064c100000000', 'hex'),
+  u(ASSETS.length), ...ASSETS.map((a) => Buffer.from(a.id, 'hex')), u(entries.length), entries, Buffer.alloc(8)]);
 const raw = path.join(tmp, 'raw'); fs.mkdirSync(path.join(raw, 'chunks'), { recursive: true });
-fs.writeFileSync(path.join(raw, 'manifest.json'), JSON.stringify({ chunk_paths: { [BP_ID + '00000002']: '../../../Maine/Content/Blueprints/Player/BP_SurvivalPlayerCharacter.uasset' }, version: 'PartitionSize', mount_point: '../../../' }));
-fs.writeFileSync(path.join(raw, 'chunks', BP_ID + '00000002'), b);
+const chunkPaths = {};
+for (const a of ASSETS) {
+  chunkPaths[a.id + '00000002'] = '../../../Maine/Content/' + a.path + '.uasset';
+  fs.writeFileSync(path.join(raw, 'chunks', a.id + '00000002'), a.data);
+}
+fs.writeFileSync(path.join(raw, 'manifest.json'), JSON.stringify({ chunk_paths: chunkPaths, version: 'PartitionSize', mount_point: '../../../' }));
 // pass 1 learns the container id retoc derives from <name>; pass 2 writes the header chunk under that id
 const hdrChunk = (cidLE) => path.join(raw, 'chunks', cidLE + '0000000a');
 const zero = '0000000000000000'; fs.writeFileSync(hdrChunk(zero), mkHeader(zero));
@@ -94,12 +158,19 @@ const utoc = path.join(out, name + '.utoc');
 run('pack-raw', raw, utoc);
 if (cidOf(utoc) !== cid) fail('container id unstable');
 fs.writeFileSync(path.join(out, name + '.pak'), STUB);
-console.log('container id ' + cid + ', header chunk ' + cidLE + '0000000a');
+console.log('container id ' + cid + ', header chunk ' + cidLE + '0000000a, ' + ASSETS.length + ' packages');
 
-// 5. verify: retoc verify, header chunk matches the container id, BP chunk reads back as patched
+// ---- verify: retoc verify, header chunk id, every chunk listed once and read back as patched --------------------
 run('verify', utoc);
-if (!run('list', utoc).includes(cidLE + '0000000a')) fail('container header chunk id does not match container id');
-const back = path.join(tmp, 'back.chunk'); run('get', utoc, BP_ID + '00000002', back);
-if (Buffer.compare(fs.readFileSync(back), b) !== 0) fail('BP chunk readback differs');
+const listing = run('list', utoc);
+if (!listing.includes(cidLE + '0000000a')) fail('container header chunk id does not match container id');
+for (const a of ASSETS) {
+  if (listing.split(a.id + '00000002').length !== 2) fail(a.path + ': chunk not listed exactly once');
+  const back = path.join(tmp, a.id + '.back'); run('get', utoc, a.id + '00000002', back);
+  if (Buffer.compare(fs.readFileSync(back), a.data) !== 0) fail(a.path + ': chunk readback differs');
+}
+const hb = path.join(tmp, 'hdr.back'); run('get', utoc, cidLE + '0000000a', hb);
+if (Buffer.compare(fs.readFileSync(hb), mkHeader(cidLE)) !== 0) fail('container header readback differs');
+console.log('readback: ' + ASSETS.length + ' chunks + header identical to patched');
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('OK ' + path.join(out, name) + '.{pak,ucas,utoc}');

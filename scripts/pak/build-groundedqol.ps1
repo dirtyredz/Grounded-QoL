@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
   Builds the final zzGroundedQoL pak set from the installed game's assets: zzGroundedQoL_P (4 storage BPs + GlobalItemData +
-  GlobalBuildingData, via retoc to-zen) and zzGroundedQoL_BP_P (stock BP_SurvivalPlayerCharacter chunk with
-  hauling 20 / StorageRadius 20000 patched in place, via tools/pak/transplant-bp.js).
+  GlobalBuildingData, via retoc to-zen) and zzGroundedQoL_BP_P (stock chunks of the player BP, death pack and
+  backpack UI with hauling, radii and the 50-slot backpack patched in place, via tools/pak/transplant-bp.js).
 
 .DESCRIPTION
   retoc to-legacy (5 assets) -> UAssetGUI tojson -> baseline check of the stock values ->
@@ -121,8 +121,8 @@ foreach ($a in $assets) {
 $utoc = Join-Path $dist "$PakName.utoc"
 Get-ChildItem -LiteralPath $dist -Filter "$PakName.*" -ErrorAction SilentlyContinue | Remove-Item -Force
 Step 'to-zen' (Invoke-Native $retoc @('to-zen', '--version', 'UE4_27', $pack, $utoc) $work)
-# BP_SurvivalPlayerCharacter cannot go through to-zen (corrupt import map); patch the stock chunk instead.
-# transplant-bp.js verifies the result itself (retoc verify, readback, only the three value edits differ from stock).
+# BP_SurvivalPlayerCharacter and the widgets cannot go through to-zen (corrupt import map, split bundles); patch the
+# stock chunks instead. transplant-bp.js verifies itself (retoc verify, readback, only the table's edits differ from stock).
 Step 'transplant BP' (Invoke-Native $node @($transplant, '--out', $dist, '--name', $BpName, '--paks', $paks, '--retoc', $retoc) $work)
 foreach ($n in $PakName, $BpName) {
   foreach ($ext in 'pak', 'ucas', 'utoc') {
