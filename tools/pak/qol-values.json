@@ -1,1 +1,1 @@
-{ "hauling": 20, "storageRadius": 20000, "typeRestrictedRadius": 20000, "stackMultiplier": 4 }
+{ "hauling": 20, "storageRadius": 20000, "typeRestrictedRadius": 20000, "stackMultiplier": 4, "backpackSlots": 50 }

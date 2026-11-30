@@ -16,6 +16,7 @@ const EDITS = [ // export, property, stock value, qol-values.json key
   { exp: 'HaulingComponent', prop: 'Capacity', base: 5, float: false, key: 'hauling' },
   { exp: 'ProximityInventoryComponent', prop: 'StorageRadius', base: 2000, float: true, key: 'storageRadius' },
   { exp: 'ProximityInventoryComponent', prop: 'TypeRestrictedStorageRadius', base: 4000, float: true, key: 'typeRestrictedRadius' },
+  { exp: 'InventoryComponent', prop: 'MaxSize', base: 40, float: false, key: 'backpackSlots' },
 ];
 const fail = (m) => { console.error('FAILED: ' + m); process.exit(2); };
 const run = (...a) => { const r = cp.spawnSync(retoc, a, { encoding: 'utf8', maxBuffer: 1 << 28 }); if (r.status !== 0) fail('retoc ' + a[0] + ': ' + (r.stderr || r.stdout)); return r.stdout + r.stderr; };
