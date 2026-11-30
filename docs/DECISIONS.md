@@ -14,6 +14,15 @@ is multiplied by `stackMultiplier` (4) except `StackSize.Single` (1), which mark
 **Why:** one global table drives every item's stack size, and it survives to-zen with a clean import map.
 Multiplying `Single` would make tools and armour stack.
 
+## 2026-11-29 - Backpack 50 rides in zzGroundedQoL_BP_P
+
+**Decision:** The 50-slot backpack (player MaxSize, death pack + LiteData twins, main-screen rows and offsets,
+shared backpack section MaxRows) is added to the transplant table of `zzGroundedQoL_BP_P`, not a new pak. One
+value, `backpackSlots`, drives count, rows and death-pack size.
+**Why:** every edit is a same-size serialized value or IntConst, so in-place edits on stock chunks avoid to-zen;
+no new pak keeps install, join/drop and the kids' sync unchanged. Station screens are deferred (Slice B).
+**Rejected:** count-only (Nexus 167 style; slots 41+ hidden on the main screen); scroll boxes (new widget logic).
+
 ## 2026-11-29 - Final pak set: storage via to-zen, BP via transplant
 
 **Decision:** Ship two paks. `zzGroundedQoL_P` = the 4 storage BPs + GlobalBuildingData + GlobalItemData built

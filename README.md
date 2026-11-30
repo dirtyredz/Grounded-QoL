@@ -20,7 +20,8 @@ Tested on **Steam build 18247588** in multiplayer (host and client), including t
 Two pak sets, three files each (`.pak`, `.ucas`, `.utoc`):
 
 - `zzGroundedQoL_P`: the four storage blueprints, coziness range and item stack sizes.
-- `zzGroundedQoL_BP_P`: hauling capacity and the two radii (a patched copy of the player blueprint chunk).
+- `zzGroundedQoL_BP_P`: hauling capacity, the two radii and the 50-slot backpack (5 rows; the death pack holds 60),
+  as patched copies of the stock player blueprint, death pack and backpack UI chunks.
 
 Every player in a multiplayer game must install the same two sets.
 
@@ -47,6 +48,10 @@ powershell -File scripts\install\install-paks.ps1 -GameDir "<GameDir>" -Undo
 ```
 
 This deletes exactly the six `zzGroundedQoL*` files from `Paks`.
+
+**Before uninstalling, empty backpack slots 41-50 into a chest.** The stock game has 40 slots; what happens to
+items left in 41-50 after removal is not yet measured (V6 in the backpack plan; the result goes here). All players
+remove the mod together.
 
 ## Optional: turn off depth of field and motion blur (per PC)
 

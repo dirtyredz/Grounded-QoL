@@ -14,6 +14,10 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
 | StorageRadius 20000 | `Blueprints/Player/BP_SurvivalPlayerCharacter` | `ProximityInventoryComponent.StorageRadius` (Float) | 2000 |
 | Pallet build radius 20000 | `Blueprints/Player/BP_SurvivalPlayerCharacter` | `ProximityInventoryComponent.TypeRestrictedStorageRadius` (Float) | 4000 |
 | CozinessRange 4000 | `Blueprints/Global/GlobalBuildingData` | `GlobalBuildingData.CozinessCheckRadius` (Float) | not serialized (native 2000) |
+| Backpack 50 slots | `Blueprints/Player/BP_SurvivalPlayerCharacter` | `InventoryComponent.MaxSize` (Int) | 40 |
+| Death pack 60 | `Blueprints/Items/BP_Backpack_Player` + `LiteData/Blueprints/Items/LD_Backpack_Player{,_Female01,_Female02,_Male01,_Male02}` | `InventoryComponent.MaxSize` (Int) | 50 (BP, base LD), 40 (gendered LD) |
+| Main screen 5 rows | `UI/UI_InventoryInterface` | ubergraph `PopulateItemGrid(IntConst 4, IntConst 10)`; `CanvasPanelSlot_3` Top/Bottom, `CanvasPanelSlot_16`/`_21` Top (-90 per extra row) | 4 rows; -232/360, -424.54, -427.2 |
+| Shared backpack section 5 rows | `UI/UI_InventoryGridSection_Backpack` | `PlayerInventoryGrid.MaxRows` (Int) | 4 |
 | Stack sizes x4 | `Blueprints/Global/GlobalItemData` | `StackSizes` (tag -> int map) | Default 10, Ammo 30, Single 1, Food 5, Resource 10, LargeResource 5, UpgradeStones 99 |
 
 - **Hauling is edited only in the BP.** -> The six `LD_SurvivalPlayerCharacter*` LiteData files also carry
@@ -25,6 +29,14 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
 - **Pallets have a separate radius.** -> `TypeRestrictedStorageRadius` (plank/stem pallet build range) is a
   different field from `StorageRadius`. -> Both are raised in the BP transplant (`typeRestrictedRadius` in
   `qol-values.json`).
+- **The backpack count alone leaves slots 41+ hidden.** -> The main screen builds its grid from an IntConst rows
+  argument and the shared section from `MaxRows`; neither reads `MaxSize`. -> Edit all three; `backpackSlots` in
+  `qol-values.json` must stay a multiple of 10 (the transplant refuses otherwise). Station screens (display case,
+  garden, processing, pet home, production, recycle, waft) carry their own `MaxRows 4` and are not yet edited.
+- **Zen export names drop the `_N` suffix into a number field.** -> `CanvasPanelSlot_3` is name `CanvasPanelSlot`
+  with number 4 in the export map. -> The transplant rebuilds the legacy name (`name_(number-1)`) before matching.
+- **Small int values are not unique inside an export.** -> A bare `size 4 / index 0 / value 4` pattern can hit
+  other properties. -> Tag edits match the whole tag including the property and type FNames.
 - **Storage LiteData has no Capacity.** -> Only the four storage BPs need editing.
 - **The Single stack tier is left at 1.** -> It marks unstackable gear. -> The patch scales every other tier.
 - **No .usmap needed.** -> Assets use tagged properties (no `PKG_UnversionedProperties`). -> Run

@@ -25,8 +25,8 @@ game Paks dir --retoc to-legacy--> legacy .uasset/.uexp --UAssetGUI tojson--> JS
    JSON --patch-qol.js (edit values / add property / scale map)--> JSON --UAssetGUI fromjson--> legacy assets
    legacy assets --retoc to-zen--> zzGroundedQoL_P.pak/.ucas/.utoc
 
-   stock BP chunk --transplant-bp.js (in-place value edits)--> zzGroundedQoL_BP_P.pak/.ucas/.utoc
-   (BP_SurvivalPlayerCharacter is never put through to-zen)
+   stock player BP + death pack + backpack UI chunks --transplant-bp.js (in-place value edits)--> zzGroundedQoL_BP_P.*
+   (none of these 9 packages is put through to-zen)
 
    stock UI_Crosshair + 2 reticle textures --transplant-crosshair.js (in-place edits + generated DXT5 art)--> zzGroundedQoL_Crosshair_P.*
    (optional per-PC pak, built separately by build-crosshair.ps1)
@@ -37,9 +37,14 @@ game Paks dir --retoc to-legacy--> legacy .uasset/.uexp --UAssetGUI tojson--> JS
 - Dump/load: `UAssetGUI tojson|fromjson <in> <out> VER_UE4_27`. No `.usmap` needed: assets use tagged
   (versioned) properties.
 - Pack: `retoc to-zen --version UE4_27 <legacy dir> <name>_P.utoc`.
-- Transplant: `tools/pak/transplant-bp.js` reads the stock zen chunk of `BP_SurvivalPlayerCharacter`, edits
-  three same-size values in place (hauling Capacity, StorageRadius, TypeRestrictedStorageRadius), writes a new
-  container header under the new container id, packs it with `retoc pack-raw` and verifies the result.
+- Transplant: `tools/pak/transplant-bp.js` holds a declarative table of stock zen chunks and same-size edits:
+  the player BP (hauling Capacity, StorageRadius, TypeRestrictedStorageRadius, backpack `MaxSize`), the death pack
+  (`BP_Backpack_Player` + five `LD_Backpack_Player*` twins) and the backpack UI (`UI_InventoryInterface` grid rows
+  and offsets, `UI_InventoryGridSection_Backpack` MaxRows). A tag edit matches the full 29-byte property tag
+  (name, type, size, index, guid flag, value) exactly once inside the named export; a byte edit (the IntConst in
+  the ubergraph) matches a raw pattern exactly once. It writes one container header with every package's stock
+  store entry under the new container id, packs with `retoc pack-raw`, and verifies (`retoc verify`, every chunk
+  and the header read back identical, only edited bytes differ from stock).
 - A whole-asset override must be regenerated from the current game assets after every game patch, so the build
   is a script (`scripts/pak/build-groundedqol.ps1`), never a hand edit. It checks the stock baseline values
   first and stops if they differ.

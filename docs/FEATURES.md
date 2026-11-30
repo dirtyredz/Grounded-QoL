@@ -6,6 +6,7 @@ Capability inventory, 2026-11-29. Built from Steam build 18247588.
 |---|---|---|
 | Hauling capacity 5 -> 20 | `zzGroundedQoL_BP_P`, stock-chunk transplant; verified in multiplayer | `tools/pak/transplant-bp.js`, `tools/pak/qol-values.json` |
 | Storage radius 2000 -> 20000, pallet build radius (`TypeRestrictedStorageRadius`) 4000 -> 20000 | `zzGroundedQoL_BP_P`; verified in multiplayer | same |
+| Backpack 40 -> 50 slots (5 rows of 10) | `zzGroundedQoL_BP_P`: player `InventoryComponent.MaxSize`, main screen grid 5 rows (+90 px up), shared backpack section `MaxRows` 5, death pack 60 (BP + 5 LiteData twins). Built and read back offline; **in-game checks V1-V5 pending**. Station screens (Slice B) still show 4 rows. Slots: `backpackSlots` in `qol-values.json` (multiple of 10) | `tools/pak/transplant-bp.js` |
 | Storage 40/40 and large pallets 200/200 | `zzGroundedQoL_P`, four storage BPs via to-zen; verified in multiplayer. The pallet *visual* may still show the stock amount | `tools/pak/patch-qol.js` |
 | Coziness check radius 4000 | `zzGroundedQoL_P`, an added float property on `GlobalBuildingData`; verified in multiplayer | `tools/pak/patch-qol.js` |
 | 4x item stack size | `zzGroundedQoL_P` patches `GlobalItemData.StackSizes` x4 (Single = 1 left alone); import map clean, offline read-back passes, verified in multiplayer. Multiplier: `stackMultiplier` in `qol-values.json` | `tools/pak/patch-qol.js` |
