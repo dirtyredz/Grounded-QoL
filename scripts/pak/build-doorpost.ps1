@@ -4,8 +4,8 @@
 
 .DESCRIPTION
   retoc to-legacy (7 stock assets) -> UAssetGUI tojson -> tools/pak/doorpost/doorpost.js patch (stock baseline asserts,
-  BP_Door_Post_A + TS_EXT_Door_Grass_A_Post + 4 tables) -> UAssetGUI fromjson -> retoc to-zen -> retoc verify ->
-  read-back (to-legacy + tojson of the built container) -> doorpost.js verify (JSON and Zen import-map asserts).
+  BP_Door_Post_A + TS_EXT_Door_Grass_A_Post + 4 tables) -> UAssetGUI fromjson -> retoc to-zen -> doorpost.js fix-arcs (stock arc From values, re-pack) -> retoc verify ->
+  read-back (to-legacy + tojson of the built container) -> doorpost.js verify (JSON, Zen import-map and Zen arc asserts).
   Only after every check passes is the trio copied to <repo>\dist with zzDoorPost_P.build.txt (Steam build id, tool
   versions, git revision, SHA256 of the stock index and of the trio). Work dir: <repo>\.tmp\doorpost-build.
   Also lists every other installed or built container that overrides one of the six packages (e.g. FreeSlope).
@@ -137,6 +137,7 @@ foreach ($o in $outputs) {
 }
 $utoc = Join-Path $zen "$PakName.utoc"
 Step 'to-zen' (Invoke-Native $retoc @('to-zen', '--version', 'UE4_27', $pack, $utoc) $work)
+Step 'fix-arcs (reset to-zen From=-1 arcs to stock, re-pack)' (Invoke-Native $node @($tool, 'fix-arcs', '--retoc', $retoc, '--stock-utoc', $stockUtoc, '--built-utoc', $utoc, '--work', (Join-Path $work 'chunks')) $work)
 Step 'retoc verify' (Invoke-Native $retoc @('verify', $utoc) $work)
 
 Write-Log 'Read-back: to-legacy + tojson on the built container'

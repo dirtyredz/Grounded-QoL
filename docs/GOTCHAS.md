@@ -72,6 +72,10 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
   chest builds (seen in multiplayer). Fixing only the arcs cured the load hang, not this. -> The BP is never built
   by to-zen: `tools/pak/transplant-bp.js` takes the stock BP chunk and edits the value bytes in place (same
   size), under its own pak `zzGroundedQoL_BP_P`. Values live in `tools/pak/qol-values.json`.
+- **retoc to-zen rewrites every external arc From from stock 0 to -1** (any package, not just the BP). A rebuilt
+  `Table_BuildingRecipes` then waits on all of stock `Table_AllItems`, which waits on it: a load cycle, black-screen
+  spin before the menu (door post, 2026-11-30). -> `doorpost.js fix-arcs` (build step after to-zen) resets each
+  external From to stock's and re-packs; `verify` asserts none is -1. Live boot is the only proof of the loader side.
 - **The six LD_SurvivalPlayerCharacter* files are damaged by to-zen too and are not read at runtime** (the
   hauling edit there did nothing), so they are not in the pak. Same for the `RF_Public` workaround, which only
   existed to get the BP and LD files through one to-zen.

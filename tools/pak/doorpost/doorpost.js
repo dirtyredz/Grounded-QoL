@@ -4,7 +4,9 @@
 //   node doorpost.js outputs                        packages written: <JsonLeaf>|<content path>, one per line
 //   node doorpost.js patch <stockJson> <outJson>    baseline asserts on stock, then write the 6 patched JSON files
 //   node doorpost.js verify <stockJson> <readbackJson> --retoc <exe> --stock-utoc <utoc> --built-utoc <utoc> --work <dir>
-//                                                   read-back asserts on the built container (JSON + Zen import maps)
+//                                                   read-back asserts on the built container (JSON, Zen import maps, Zen arcs)
+//   node doorpost.js fix-arcs --retoc <exe> --stock-utoc <utoc> --built-utoc <utoc> --work <dir>
+//                                                   after to-zen: reset external From=-1 arcs to stock, re-pack the container in place
 // Every check throws; the process ends "ERROR ..." with exit 2 on the first failure.
 const fs = require('fs');
 const path = require('path');
@@ -524,12 +526,98 @@ function verifyZen(o) {
   PASS(`zen ${leaf(OUT.postBp)}: stock imports (${sBp.imports.length}) with frame mesh -> post mesh and SHAPE_Wall -> SHAPE_Pillar, + to-zen trait ${TOZEN_APPENDED.bp} + post mesh ${BP_SOCKET_IMPORTS}; object ids all new`);
 }
 
+// ---- Zen graph data: external arcs must match stock ---------------------------------------------------------------
+// retoc to-zen rewrites every external arc From from the stock 0 to -1 (wait for the whole package), which makes a
+// load-order cycle Table_AllItems.b1 <-> Table_BuildingRecipes.b0 (docs/GOTCHAS.md). fixArcs puts stock's From back.
+const STOCK_OF = { postBp: 'frameBp', postMesh: 'frameMesh', buildings: 'buildings', allBuildings: 'allBuildings', recipes: 'recipes', allRecipes: 'allRecipes' };
+const le = (h) => h.match(/../g).reverse().join('');
+function zenArcs(b) { // imported-package arcs of the graph data: [{ id (u64 as read LE), pos (of From), from, to }]
+  const u32 = (o) => b.readUInt32LE(o);
+  const arcs = [];
+  let g = u32(52);
+  const n = u32(g);
+  g += 4;
+  for (let i = 0; i < n; i++) {
+    const id = b.readBigUInt64LE(g).toString(16).padStart(16, '0');
+    const count = u32(g + 8);
+    g += 12;
+    for (let j = 0; j < count; j++, g += 8) arcs.push({ id, pos: g, from: b.readInt32LE(g), to: u32(g + 4) });
+  }
+  return arcs;
+}
+// per package: the Zen arcs of every built chunk, the stock From of each external package, and our own package ids
+function arcContext(o, tmp) {
+  const stockIds = chunkIds(o.retoc, o.stockUtoc), builtIds = chunkIds(o.retoc, o.builtUtoc);
+  const own = new Set(Object.values(builtIds).map((c) => le(c.slice(0, 16))));
+  const pkgs = Object.keys(OUT).map((k) => {
+    const sf = path.join(tmp, 'stockarc_' + leaf(STOCK[STOCK_OF[k]]) + '.bin');
+    retocRun(o.retoc, ['get', o.stockUtoc, stockIds[STOCK[STOCK_OF[k]]], sf]);
+    const stockFrom = {};
+    for (const a of zenArcs(fs.readFileSync(sf))) (stockFrom[a.id] = stockFrom[a.id] || new Set()).add(a.from);
+    return { key: k, chunk: builtIds[OUT[k]], stockFrom };
+  });
+  return { own, pkgs };
+}
+// stock From for an external package; a package stock never imported (swapped or to-zen added) takes the stock-wide value
+function wantFrom(stockFrom, id) {
+  const all = new Set(Object.values(stockFrom).flatMap((s) => [...s]));
+  assert(all.size === 1 && !all.has(-1), `stock external arcs are not uniform: ${[...all]}`);
+  const s = stockFrom[id];
+  assert(!s || (s.size === 1 && !s.has(-1)), `stock arcs for ${id} are not a single From`);
+  return s ? [...s][0] : [...all][0];
+}
+function fixArcs(o) {
+  const tmp = path.join(o.work, 'fixarcs');
+  fs.rmSync(tmp, { recursive: true, force: true });
+  fs.mkdirSync(tmp, { recursive: true });
+  const ctx = arcContext(o, tmp);
+  const raw = path.join(tmp, 'raw');
+  retocRun(o.retoc, ['unpack-raw', o.builtUtoc, raw]);
+  let fixed = 0;
+  for (const p of ctx.pkgs) {
+    const f = path.join(raw, 'chunks', p.chunk), b = fs.readFileSync(f);
+    for (const a of zenArcs(b)) {
+      if (ctx.own.has(a.id) || a.from !== -1) continue;
+      b.writeInt32LE(wantFrom(p.stockFrom, a.id), a.pos);
+      fixed++;
+    }
+    fs.writeFileSync(f, b);
+  }
+  const name = path.basename(o.builtUtoc, '.utoc'), outDir = path.join(tmp, 'packed');
+  fs.mkdirSync(outDir);
+  retocRun(o.retoc, ['pack-raw', raw, path.join(outDir, name + '.utoc')]);
+  const cidOf = (u) => retocRun(o.retoc, ['info', u]).match(/FIoContainerId\(([0-9a-f]+)\)/)[1];
+  assert(cidOf(path.join(outDir, name + '.utoc')) === cidOf(o.builtUtoc), 'container id changed by re-pack');
+  for (const x of ['ucas', 'utoc']) fs.copyFileSync(path.join(outDir, name + '.' + x), path.join(path.dirname(o.builtUtoc), name + '.' + x));
+  fs.rmSync(tmp, { recursive: true, force: true });
+  PASS(`arcs: ${fixed} external From=-1 arcs reset to stock in ${ctx.pkgs.length} chunks, container re-packed`);
+}
+function verifyArcs(o) {
+  const tmp = path.join(o.work, 'verifyarcs');
+  fs.mkdirSync(tmp, { recursive: true });
+  const ctx = arcContext(o, tmp);
+  let n = 0;
+  for (const p of ctx.pkgs) {
+    const f = path.join(tmp, 'built_' + p.key + '.bin');
+    retocRun(o.retoc, ['get', o.builtUtoc, p.chunk, f]);
+    for (const a of zenArcs(fs.readFileSync(f))) {
+      if (ctx.own.has(a.id)) continue;
+      assert(a.from !== -1, `${p.key}: From=-1 arc to stock package ${a.id}`);
+      assert(a.from === wantFrom(p.stockFrom, a.id), `${p.key}: arc to ${a.id} From=${a.from}, stock ${[...(p.stockFrom[a.id] || [])]}`);
+      n++;
+    }
+  }
+  fs.rmSync(tmp, { recursive: true, force: true });
+  PASS(`zen arcs: ${n} external arcs to stock packages, none From=-1, all equal stock`);
+}
+
 function verify(stockDir, backDir, o) {
   const { axis, docs, stock } = build(stockDir);
   verifyMesh(stock.frameMesh, load(backDir, OUT.postMesh));
   verifyBp(stock, docs.postBp, load(backDir, OUT.postBp), axis);
   for (const k of ['buildings', 'allBuildings', 'recipes', 'allRecipes']) verifyTable(k, stock[k], docs[k], load(backDir, OUT[k]));
   verifyZen(o);
+  verifyArcs(o);
   console.log('ALL READ-BACK ASSERTS PASSED');
 }
 
@@ -545,6 +633,7 @@ try {
   if (cmd === 'assets') console.log(Object.values(STOCK).join('\n'));
   else if (cmd === 'outputs') console.log(Object.values(OUT).map((p) => leaf(p) + '|' + p).join('\n'));
   else if (cmd === 'patch' && a1 && a2) patch(a1, a2);
+  else if (cmd === 'fix-arcs') fixArcs({ retoc: opt('retoc'), stockUtoc: opt('stock-utoc'), builtUtoc: opt('built-utoc'), work: opt('work') });
   else if (cmd === 'verify' && a1 && a2) verify(a1, a2, { retoc: opt('retoc'), stockUtoc: opt('stock-utoc'), builtUtoc: opt('built-utoc'), work: opt('work') });
   else throw new Error('usage: doorpost.js assets | outputs | patch <stockJson> <outJson> | verify <stockJson> <readbackJson> --retoc --stock-utoc --built-utoc --work');
 } catch (e) {
