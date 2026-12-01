@@ -28,7 +28,7 @@ game is checked by hand per [docs/TESTING.md](docs/TESTING.md).
 - Scripts are PowerShell 5.1, ASCII, and run from any directory: they resolve paths from their own location,
   log under `.tmp/owner-runs/` (the installer logs to `%TEMP%`), and end `OK (exit 0)` or `FAILED (exit N)`.
   `-DryRun` changes nothing.
-- The patch table lives in `tools/pak/patch-qol.js`, the BP numbers in `tools/pak/qol-values.json`. Change
+- There are two patch tables: `tools/pak/patch-qol.js` and the `ASSETS` table in `tools/pak/transplant-bp.js`; both are fed by `tools/pak/qol-values.json`. Change
   values there, never by hand-editing a pak.
 - **Never commit** game assets, extracted or dumped data, built paks (`dist/`), tool binaries or logs. The
   `.gitignore` enforces it; keep it that way.

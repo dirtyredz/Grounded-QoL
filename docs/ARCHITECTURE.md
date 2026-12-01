@@ -26,7 +26,7 @@ game Paks dir --retoc to-legacy--> legacy .uasset/.uexp --UAssetGUI tojson--> JS
    legacy assets --retoc to-zen--> zzGroundedQoL_P.pak/.ucas/.utoc
 
    stock player BP + death pack + backpack UI chunks --transplant-bp.js (in-place value edits)--> zzGroundedQoL_BP_P.*
-   (none of these 9 packages is put through to-zen)
+   (none of these 11 packages is put through to-zen)
 
    stock UI_Crosshair + 2 reticle textures --transplant-crosshair.js (in-place edits + generated DXT5 art)--> zzGroundedQoL_Crosshair_P.*
    (optional per-PC pak, built separately by build-crosshair.ps1)
@@ -40,7 +40,8 @@ game Paks dir --retoc to-legacy--> legacy .uasset/.uexp --UAssetGUI tojson--> JS
 - Transplant: `tools/pak/transplant-bp.js` holds a declarative table of stock zen chunks and same-size edits:
   the player BP (hauling Capacity, StorageRadius, TypeRestrictedStorageRadius, backpack `MaxSize`), the death pack
   (`BP_Backpack_Player` + five `LD_Backpack_Player*` twins) and the backpack UI (`UI_InventoryInterface` grid rows
-  and offsets, `UI_InventoryGridSection_Backpack` MaxRows, `UI_Container_BackpackSide` scroll box height). A tag edit matches the full 29-byte property tag
+  and offsets, `UI_InventoryGridSection_Backpack` MaxRows, `UI_Container_BackpackSide` scroll box height,
+  `UI_ContainerInterface` description-block offsets): 11 stock chunks in all (player BP, 6 death packs, 4 UI). A tag edit matches the full 29-byte property tag
   (name, type, size, index, guid flag, value) exactly once inside the named export; a byte edit (the IntConst in
   the ubergraph) matches a raw pattern exactly once. It writes one container header with every package's stock
   store entry under the new container id, packs with `retoc pack-raw`, and verifies (`retoc verify`, every chunk
