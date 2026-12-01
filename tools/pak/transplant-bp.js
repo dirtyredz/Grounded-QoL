@@ -44,12 +44,20 @@ const ASSETS = [
   pack(LD + 'LD_Backpack_Player_Male02', '9f6df4f60a6c3ca1', 40),
   { path: 'UI/UI_InventoryInterface', id: 'fbdb927e1b2eca63', edits: [
     bytes('ExecuteUbergraph_UI_InventoryInterface', 'PopulateItemGrid(IntConst 4, IntConst 10) -> (' + rows + ', 10)', '1d040000001d0a000000', '1d' + i32hex(rows) + '1d0a000000'),
-    tag('CanvasPanelSlot_3', 'Top', 'Float', -232, -232 - shift), // ItemGridInvalidationBox grows upward
+    // ItemGridInvalidationBox: point anchor, alignment 0.5/0.5, so Top is the centre and Bottom the height: grow the
+    // height by the shift and move the centre half of it down, which keeps row 1 and the header above it in place.
+    tag('CanvasPanelSlot_3', 'Top', 'Float', -232, -232 + shift / 2),
     tag('CanvasPanelSlot_3', 'Bottom', 'Float', 360, 360 + shift),
-    tag('CanvasPanelSlot_16', 'Top', 'Float', -424.54052734375, -424.54052734375 - shift), // BackpackHeader
-    tag('CanvasPanelSlot_21', 'Top', 'Float', -427.20001220703125, -427.20001220703125 - shift), // InvalidationBox_17
+    tag('CanvasPanelSlot_14', 'Top', 'Float', -48, -48 + shift), // ItemDescriptionBox, under the grid
+    tag('CanvasPanelSlot_13', 'Top', 'Float', 268, 268 + shift), // Hotpouch
   ] },
   { path: 'UI/UI_InventoryGridSection_Backpack', id: '9e45bc2e3edf0236', edits: [tag('PlayerInventoryGrid', 'MaxRows', 'Int', 4, rows)] },
+  // chest/shared backpack panel: top-left anchored, so Bottom is the height of the scroll box and its two backdrops
+  { path: 'UI/Container/UI_Container_BackpackSide', id: '9776fd889ac44a7c', edits: [
+    tag('CanvasPanelSlot_3', 'Bottom', 'Float', 375, 375 + shift), // ScrollBox
+    tag('CanvasPanelSlot_4', 'Bottom', 'Float', 372.8666687011719, 372.8666687011719 + shift), // Darkener
+    tag('CanvasPanelSlot_5', 'Bottom', 'Float', 373, 373 + shift), // Background
+  ] },
 ];
 
 // ---- zen chunk mechanics ---------------------------------------------------------------------------------------
