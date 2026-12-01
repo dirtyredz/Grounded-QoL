@@ -385,28 +385,44 @@ function verifyMesh(stock, back) {
   PASS('mesh: right jamb hull QueryAndPhysics, lintel and left jamb hulls NoCollision');
 }
 
-function verifyBp(stockDocs, back, axis) {
+// The read-back to-legacy sees only global + our container, so an import into any other package comes back as an
+// UnknownExport / /Engine/UnknownPackage placeholder (with its own placeholder outer appended) and to-legacy appends
+// the imports it can name, i.e. packages in our container. Names are checked here; ids are checked by verifyZen.
+const PLACEHOLDER = new Set(['UnknownExport', '/Engine/UnknownPackage']);
+function verifyBpImports(intended, back) {
+  const n = intended.Imports.length;
+  assert(back.Imports.length >= n, `BP read back ${back.Imports.length} imports, intended ${n}`);
+  intended.Imports.forEach((x, i) => {
+    const y = back.Imports[i];
+    assert(same(x, y) || PLACEHOLDER.has(y.ObjectName), `BP import ${-(i + 1)}: read back ${y.ObjectName}, intended ${x.ObjectName}`);
+  });
+  const ours = new Set(Object.values(OUT).flatMap((p) => [game(p), leaf(p)]).concat(BP_SOCKET_IMPORTS));
+  const extra = back.Imports.slice(n).filter((y) => !PLACEHOLDER.has(y.ObjectName));
+  assert(extra.every((y) => ours.has(y.ObjectName)), `BP read back named imports outside our container: ${extra.map((y) => y.ObjectName)}`);
+  return back.Imports.length - n - extra.length;
+}
+const refIs = (intended, back, ref, name) => ref < 0 && imp(intended, ref).ObjectName === name && [name, 'UnknownExport'].includes(imp(back, ref).ObjectName);
+
+function verifyBp(stockDocs, intended, back, axis) {
   const text = JSON.stringify(back);
   assert(countOf(text, 'BP_Door_Frame_A') === 0, 'BP still names BP_Door_Frame_A');
   assert(back.FolderName === game(OUT.postBp), `BP package ${back.FolderName}`);
   for (const n of [`${leaf(OUT.postBp)}_C`, `Default__${leaf(OUT.postBp)}_C`, `ExecuteUbergraph_${leaf(OUT.postBp)}`]) exportNamed(back, n);
-  assert(back.Imports.length === stockDocs.frameBp.Imports.length, 'BP import count changed');
+  const placeholders = verifyBpImports(intended, back);
   const cdo = exportNamed(back, `Default__${leaf(OUT.postBp)}_C`).Data;
-  const shape = imp(back, prop(cdo, 'Shape', 'CDO').Value);
-  assert(shape.ObjectName === leaf(SHAPE.to) && imp(back, shape.OuterIndex).ObjectName === game(SHAPE.to), 'BP Shape import is not /Game/.../SHAPE_Pillar');
+  assert(refIs(intended, back, prop(cdo, 'Shape', 'CDO').Value, leaf(SHAPE.to)), 'BP Shape does not reference the SHAPE_Pillar import');
   assert(field(cdo, 'BuildingData.RowName', 'CDO').Value === ROW, 'BP row name');
   assert(prop(cdo, 'bCanBeInstanced', 'CDO').Value === false, 'BP bCanBeInstanced');
   const pcdo = exportNamed(stockDocs.pillarBp, `Default__${leaf(STOCK.pillarBp)}_C`).Data;
   for (const n of ['PlacementSocketLocations', 'PlacementSocketCenterOffset']) assert(same(prop(cdo, n, 'CDO').Value, prop(pcdo, n, 'pillar').Value), `BP ${n} differs from the pillar's`);
   const comp = exportNamed(back, 'Building_GEN_VARIABLE').Data;
-  const mesh = imp(back, prop(comp, 'StaticMesh', 'Building').Value);
-  assert(mesh.ObjectName === leaf(OUT.postMesh) && mesh.ClassName === 'StaticMesh' && imp(back, mesh.OuterIndex).ObjectName === game(OUT.postMesh), 'Building.StaticMesh is not /Game/.../TS_EXT_Door_Grass_A_Post');
+  assert(refIs(intended, back, prop(comp, 'StaticMesh', 'Building').Value, leaf(OUT.postMesh)), 'Building.StaticMesh does not reference the post mesh import');
   const loc = prop(comp, 'RelativeLocation', 'Building').Value[0].Value;
   const stockLoc = prop(exportNamed(stockDocs.frameBp, 'Building_GEN_VARIABLE').Data, 'RelativeLocation', 'stock Building').Value[0].Value;
   assert(near(Number(loc.X), -axis[0]) && near(Number(loc.Y), -axis[1]) && Number(loc.Z) === Number(stockLoc.Z), `RelativeLocation ${loc.X},${loc.Y},${loc.Z}`);
   const r = rightHull(hulls(stockDocs.frameMesh, 'stock mesh'), 'stock mesh');
   assert(near((r.lo[0] + r.hi[0]) / 2 + Number(loc.X), 0) && near((r.lo[1] + r.hi[1]) / 2 + Number(loc.Y), 0), 'kept jamb axis is not on the actor origin');
-  PASS(`BP: BP_Door_Post_A_C, row ${ROW}, SHAPE_Pillar, post mesh, not instanced, pillar sockets, jamb axis on the origin (RelativeLocation ${Number(loc.X).toFixed(3)}, ${Number(loc.Y).toFixed(3)}, ${loc.Z})`);
+  PASS(`BP: imports match the intended ${intended.Imports.length} by name or out-of-container placeholder (+${placeholders} placeholder outers, only our packages named); BP_Door_Post_A_C, row ${ROW}, SHAPE_Pillar, post mesh, not instanced, pillar sockets, jamb axis on the origin (RelativeLocation ${Number(loc.X).toFixed(3)}, ${Number(loc.Y).toFixed(3)}, ${loc.Z})`);
 }
 
 function verifyTable(key, stock, expected, back) {
@@ -511,7 +527,7 @@ function verifyZen(o) {
 function verify(stockDir, backDir, o) {
   const { axis, docs, stock } = build(stockDir);
   verifyMesh(stock.frameMesh, load(backDir, OUT.postMesh));
-  verifyBp(stock, load(backDir, OUT.postBp), axis);
+  verifyBp(stock, docs.postBp, load(backDir, OUT.postBp), axis);
   for (const k of ['buildings', 'allBuildings', 'recipes', 'allRecipes']) verifyTable(k, stock[k], docs[k], load(backDir, OUT[k]));
   verifyZen(o);
   console.log('ALL READ-BACK ASSERTS PASSED');
