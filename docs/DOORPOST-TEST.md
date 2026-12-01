@@ -43,3 +43,9 @@ offset number in `doorpost.js` (see DECISIONS, "DoorPost: origin-centred jamb").
 
 Deferred (not part of this test): damage/repair/recycle and support checks, the remove-pak-and-load-the-copy
 uninstall test (must pass before the pak stays installed or goes to DUBHCAIT), multiplayer.
+
+## Owner-ask closure (rows of docs/plans/door-post.md)
+
+Full per-row table: workspace `docs/plans/door-post.md` ("Closure evidence") and `dk-f024d475`.
+Row 1 PASS, row 2 PASS, row 3 zero-touch PASS and the "reuse an existing name" part AMENDED by the owner to own name "Wooden Post" plus own icon (live-tested here), row 4 copy-world solo PASS.
+Still OPEN under row 4: OBSIDIAN install (in progress), multiplayer test (dk-285849a4), remove-pak-and-reload uninstall test (dk-c6e1ef69). DUBHCAIT installed and hash-verified (bad=0, 12:12 AM CT); SKADI not included by owner decision.
