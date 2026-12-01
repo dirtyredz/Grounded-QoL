@@ -2,7 +2,7 @@
 // Builds from STOCK UAssetGUI JSON only (UE 4.27). Plan: <workspace>/docs/plans/door-post.md (Chosen scope).
 //   node doorpost.js assets                         stock assets to extract (Maine/Content-relative), one per line
 //   node doorpost.js outputs                        packages written: <JsonLeaf>|<content path>, one per line
-//   node doorpost.js patch <stockJson> <outJson>    baseline asserts on stock, then write the 6 patched JSON files
+//   node doorpost.js patch <stockJson> <outJson>    baseline asserts on stock, then write the 7 patched JSON files
 //   node doorpost.js verify <stockJson> <readbackJson> --retoc <exe> --stock-utoc <utoc> --built-utoc <utoc> --work <dir>
 //                                                   read-back asserts on the built container (JSON, Zen import maps, Zen arcs)
 //   node doorpost.js fix-arcs --retoc <exe> --stock-utoc <utoc> --built-utoc <utoc> --work <dir>
@@ -14,11 +14,13 @@ const cp = require('child_process');
 
 const ROW = 'DoorPostGrass';
 const BB = 'Blueprints/Items/Buildings/BaseBuilding/';
+const LD = 'LiteData/Blueprints/Items/Buildings/BaseBuilding/';
 const DOORS = 'Art/Items/Buildings/TS_EXT/EXT_Doors/';
 const STOCK = {
   frameBp: BB + 'BP_Door_Frame_A',
   pillarBp: BB + 'BP_Pillar_Log',
   frameMesh: DOORS + 'TS_EXT_Door_Grass_A_Frame',
+  frameLd: LD + 'LD_Door_Frame_A',
   buildings: 'Blueprints/Items/BuildingTables/Table_Buildings_FortBuilding',
   allBuildings: 'Blueprints/Items/Table_AllBuildings',
   recipes: 'Blueprints/Items/BuildingRecipesTables/Table_BuildingRecipes_FortBuilding',
@@ -27,6 +29,7 @@ const STOCK = {
 const OUT = {
   postBp: BB + 'BP_Door_Post_A',
   postMesh: DOORS + 'TS_EXT_Door_Grass_A_Post',
+  postLd: LD + 'LD_Door_Post_A',
   buildings: STOCK.buildings,
   allBuildings: STOCK.allBuildings,
   recipes: STOCK.recipes,
@@ -37,22 +40,25 @@ const game = (p) => '/Game/' + p;
 const leaf = (p) => path.basename(p);
 const objPath = (p, suffix = '') => game(p) + '.' + leaf(p) + suffix; // /Game/X/Y.Y[_C]
 
-// Mesh material slots (validated against the geometry below): 0 left wrap, 1 right wrap, 2 lintel, 3 left jamb, 4 right jamb.
-const KEEP_MATS = [1, 4];
-const DROP_MATS = [0, 2, 3];
+// Mesh material slots (validated against the geometry below): 0 left wrap, 1 right wrap (the rope ring), 2 lintel, 3 left jamb, 4 right jamb.
+const KEEP_MATS = [4];
+const DROP_MATS = [0, 1, 2, 3];
 const LODS = 6;
 const SECTIONS = 5;
 // The building row copies the stock pillar's placement configuration (Cell slot, alternate None, Encouraged, vertical zoop).
 const PILLAR_ROW = 'PillarLog';
+// Name, description and icon are the stock stem pillar's ("Stem Pillar", string ids 292/293): no new string table entry.
+const PILLAR_ROW_FIELDS = ['LocalizedDisplayName', 'LocalizedDescription', 'Icon'];
+const PILLAR_ICON = '/Game/Blueprints/Items/Icons/ICO_TS_EXT_Pillar_Log_A.ICO_TS_EXT_Pillar_Log_A';
+const PILLAR_STRING_IDS = { LocalizedDisplayName: 292, LocalizedDescription: 293 };
 const PLACEMENT_FIELDS = ['SlotType', 'bUseAlternateSlotType', 'AlternateSlotType', 'EmbedMode', 'PlacementOriginOffset', 'AttachedPlacementOffset'];
 const GRID_FIELDS = ['bOverrideZoopAxes', 'bPermitZoopX', 'bPermitZoopY', 'bPermitZoopZ', 'bZoopAlternateRotationZ'];
 // Import ids retoc to-zen appends even when the UNMODIFIED stock asset is converted (feasibility control runs,
 // .tmp/post-feasibility/exp*): they are a to-zen trait, not our edits. Anything else beyond the expected map fails.
 // They are the legacy imports retoc to-legacy adds for cross-package preload arcs (mesh: StaticMeshSocket_4 of the
-// _Combined mesh; BP: LD TeamComponent, then StaticMeshSocket_6 of the mesh, whose id is the post mesh's own socket).
+// _Combined mesh). The BP's two appended ids are computed: the post LD's TeamComponent, then StaticMeshSocket_6 of the post mesh.
 const TOZEN_APPENDED = {
   mesh: ['abb3e251724feafa'],
-  bp: ['8231eab259febfb4'],
 };
 // Mesh exports the BP imports (stock: non-public sockets). to-zen must resolve them inside our container, so they are
 // made RF_Public in the post mesh (the stock cook dropped these imports instead).
@@ -211,6 +217,10 @@ function makeMesh(stock) {
     }
   });
   m.Extras = buf.toString('base64');
+  // the stock link to the merged TS_EXT_Door_Grass_A_Frame_Combined mesh (which still holds the frame and the rope) is cut
+  const aud = prop(m.Data, 'AssetUserData', 'stock mesh');
+  assert(aud.Value.length === 1, `stock mesh AssetUserData has ${aud.Value.length} entries`);
+  aud.Value = [];
 
   const hs = hulls(doc, 'stock mesh');
   rightHull(hs, 'stock mesh');
@@ -219,6 +229,24 @@ function makeMesh(stock) {
     assert(h.enabled.EnumValue === 'ECollisionEnabled::QueryAndPhysics', `stock hull ${h.kind}: ${h.enabled.EnumValue}`);
     if (h.kind !== 'right') h.enabled.EnumValue = 'ECollisionEnabled::NoCollision';
   }
+  return doc;
+}
+
+// ---- lite data: renamed copy of LD_Door_Frame_A pointing at the post (its mesh and class) ------------------------------
+function makeLd(stock) {
+  const text = JSON.stringify(stock);
+  assert(countOf(text, 'LD_Door_Post_A') === 0, 'stock LD already mentions LD_Door_Post_A');
+  const doc = JSON.parse(text.split(leaf(STOCK.frameLd)).join(leaf(OUT.postLd)).split(leaf(STOCK.frameBp)).join(leaf(OUT.postBp)).split(leaf(STOCK.frameMesh)).join(leaf(OUT.postMesh)));
+  assert(doc.FolderName === game(OUT.postLd), `LD FolderName ${doc.FolderName}`);
+  // the BP imports the LD's TeamComponent (cross-package preload arc): to-zen needs it public, as for the mesh sockets
+  const team = exportNamed(doc, 'TeamComponent');
+  assert(team.ObjectFlags === 'RF_NoFlags', `LD TeamComponent flags ${team.ObjectFlags}`);
+  team.ObjectFlags = 'RF_Public';
+  const d = exportNamed(doc, leaf(OUT.postLd)).Data;
+  assert(prop(d, 'BlueprintMesh', 'LD').Value.AssetPath.AssetName === objPath(OUT.postMesh), 'LD BlueprintMesh is not the post mesh');
+  const cls = prop(d, 'Classes', 'LD').Value;
+  assert(cls[0].Value.AssetPath.AssetName === objPath(OUT.postBp, '_C'), `LD Classes[0] is ${cls[0].Value.AssetPath.AssetName}`);
+  assert(countOf(JSON.stringify(doc), 'Door_Frame_A') === 0 && countOf(JSON.stringify(doc), 'Grass_A_Frame') === 0, 'LD still names the frame');
   return doc;
 }
 
@@ -232,7 +260,7 @@ function makeBp(stock, pillar, axis) {
 
   // retarget the mesh and shape imports (object + package); their names must not be used anywhere else
   const exportsText = JSON.stringify(doc.Exports);
-  for (const [a, b] of [[STOCK.frameMesh, OUT.postMesh], [SHAPE.from, SHAPE.to]]) {
+  for (const [a, b] of [[STOCK.frameMesh, OUT.postMesh], [SHAPE.from, SHAPE.to], [STOCK.frameLd, OUT.postLd]]) {
     const obj = importIndex(doc, (x) => x.ObjectName === leaf(a), `BP import ${leaf(a)}`);
     const pkg = imp(doc, obj).OuterIndex;
     assert(pkg < 0 && imp(doc, pkg).ObjectName === game(a) && imp(doc, pkg).ClassName === 'Package', `BP import ${leaf(a)}: outer is not ${game(a)}`);
@@ -293,6 +321,9 @@ function addBuildingRow(stock) {
   };
   copy('PlacementData', PLACEMENT_FIELDS);
   copy('GridPlacementData', GRID_FIELDS);
+  for (const n of PILLAR_ROW_FIELDS) row.Value[row.Value.indexOf(prop(row.Value, n, ROW))] = clone(prop(pil.Value, n, PILLAR_ROW));
+  for (const [n, id] of Object.entries(PILLAR_STRING_IDS)) assert(field(row.Value, n + '.StringID', ROW).Value === id, `stock ${PILLAR_ROW} ${n} string id is not ${id}`);
+  assert(field(row.Value, 'Icon', ROW).Value.AssetPath.AssetName === PILLAR_ICON, 'stock pillar icon path changed');
   rows.splice(rows.indexOf(src) + 1, 0, row);
   for (const s of [ROW, objPath(OUT.postBp, '_C'), game(OUT.postBp), objPath(OUT.postMesh), game(OUT.postMesh)]) ensureName(doc, s);
   return doc;
@@ -316,15 +347,15 @@ function addRecipeRow(stock) {
   assert(vis.Value === 'ERecipeVisibility::RecipeRequired', `DoorFrame visibility ${vis.Value}`);
   vis.Value = 'ERecipeVisibility::Visible';
   const req = field(row.Value, 'Requirements', ROW);
-  req.Value = req.Value.filter((r) => field(r.Value, 'Item.RowName', 'requirement').Value === 'FiberWoven');
-  assert(req.Value.length === 1, 'DoorFrame recipe has no single FiberWoven requirement');
+  req.Value = req.Value.filter((r) => field(r.Value, 'Item.RowName', 'requirement').Value === 'Log');
+  assert(req.Value.length === 1, 'DoorFrame recipe has no single Log (weed stem) requirement');
   prop(req.Value[0].Value, 'ItemCount', 'requirement').Value = 1;
   rows.splice(rows.indexOf(src) + 1, 0, row);
   for (const s of [ROW, 'ERecipeVisibility::Visible']) ensureName(doc, s);
   return doc;
 }
 
-// ---- patch: stock JSON -> the 6 package JSON files --------------------------------------------------------------
+// ---- patch: stock JSON -> the 7 package JSON files --------------------------------------------------------------
 function build(stockDir) {
   const s = Object.fromEntries(Object.entries(STOCK).map(([k, p]) => [k, load(stockDir, p)]));
   const axis = postAxis(s.frameMesh);
@@ -332,6 +363,7 @@ function build(stockDir) {
     axis,
     docs: {
       postMesh: makeMesh(s.frameMesh),
+      postLd: makeLd(s.frameLd),
       postBp: makeBp(s.frameBp, s.pillarBp, axis),
       buildings: addBuildingRow(s.buildings),
       allBuildings: addBuildingRow(s.allBuildings),
@@ -384,7 +416,8 @@ function verifyMesh(stock, back) {
     assert(h.enabled.EnumValue === want, `hull ${h.kind}: ${h.enabled.EnumValue}, want ${want}`);
   }
   rightHull(hs, 'built mesh');
-  PASS('mesh: right jamb hull QueryAndPhysics, lintel and left jamb hulls NoCollision');
+  assert(prop(b.Data, 'AssetUserData', 'built mesh').Value.length === 0, 'built mesh still has AssetUserData (the CombinedMesh link)');
+  PASS('mesh: AssetUserData empty (no CombinedMesh link); right jamb hull QueryAndPhysics, lintel and left jamb hulls NoCollision');
 }
 
 // The read-back to-legacy sees only global + our container, so an import into any other package comes back as an
@@ -398,7 +431,7 @@ function verifyBpImports(intended, back) {
     const y = back.Imports[i];
     assert(same(x, y) || PLACEHOLDER.has(y.ObjectName), `BP import ${-(i + 1)}: read back ${y.ObjectName}, intended ${x.ObjectName}`);
   });
-  const ours = new Set(Object.values(OUT).flatMap((p) => [game(p), leaf(p)]).concat(BP_SOCKET_IMPORTS));
+  const ours = new Set(Object.values(OUT).flatMap((p) => [game(p), leaf(p)]).concat(BP_SOCKET_IMPORTS, ['TeamComponent']));
   const extra = back.Imports.slice(n).filter((y) => !PLACEHOLDER.has(y.ObjectName));
   assert(extra.every((y) => ours.has(y.ObjectName)), `BP read back named imports outside our container: ${extra.map((y) => y.ObjectName)}`);
   return back.Imports.length - n - extra.length;
@@ -408,11 +441,13 @@ const refIs = (intended, back, ref, name) => ref < 0 && imp(intended, ref).Objec
 function verifyBp(stockDocs, intended, back, axis) {
   const text = JSON.stringify(back);
   assert(countOf(text, 'BP_Door_Frame_A') === 0, 'BP still names BP_Door_Frame_A');
+  assert(countOf(text, 'LD_Door_Frame_A') === 0, 'BP still names LD_Door_Frame_A');
   assert(back.FolderName === game(OUT.postBp), `BP package ${back.FolderName}`);
   for (const n of [`${leaf(OUT.postBp)}_C`, `Default__${leaf(OUT.postBp)}_C`, `ExecuteUbergraph_${leaf(OUT.postBp)}`]) exportNamed(back, n);
   const placeholders = verifyBpImports(intended, back);
   const cdo = exportNamed(back, `Default__${leaf(OUT.postBp)}_C`).Data;
   assert(refIs(intended, back, prop(cdo, 'Shape', 'CDO').Value, leaf(SHAPE.to)), 'BP Shape does not reference the SHAPE_Pillar import');
+  assert(refIs(intended, back, prop(cdo, 'LiteData', 'CDO').Value, leaf(OUT.postLd)), 'BP LiteData does not reference the LD_Door_Post_A import');
   assert(field(cdo, 'BuildingData.RowName', 'CDO').Value === ROW, 'BP row name');
   assert(prop(cdo, 'bCanBeInstanced', 'CDO').Value === false, 'BP bCanBeInstanced');
   const pcdo = exportNamed(stockDocs.pillarBp, `Default__${leaf(STOCK.pillarBp)}_C`).Data;
@@ -424,7 +459,20 @@ function verifyBp(stockDocs, intended, back, axis) {
   assert(near(Number(loc.X), -axis[0]) && near(Number(loc.Y), -axis[1]) && Number(loc.Z) === Number(stockLoc.Z), `RelativeLocation ${loc.X},${loc.Y},${loc.Z}`);
   const r = rightHull(hulls(stockDocs.frameMesh, 'stock mesh'), 'stock mesh');
   assert(near((r.lo[0] + r.hi[0]) / 2 + Number(loc.X), 0) && near((r.lo[1] + r.hi[1]) / 2 + Number(loc.Y), 0), 'kept jamb axis is not on the actor origin');
-  PASS(`BP: imports match the intended ${intended.Imports.length} by name or out-of-container placeholder (+${placeholders} placeholder outers, only our packages named); BP_Door_Post_A_C, row ${ROW}, SHAPE_Pillar, post mesh, not instanced, pillar sockets, jamb axis on the origin (RelativeLocation ${Number(loc.X).toFixed(3)}, ${Number(loc.Y).toFixed(3)}, ${loc.Z})`);
+  PASS(`BP: imports match the intended ${intended.Imports.length} by name or out-of-container placeholder (+${placeholders} placeholder outers, only our packages named); BP_Door_Post_A_C, row ${ROW}, LiteData LD_Door_Post_A, SHAPE_Pillar, post mesh, not instanced, pillar sockets, jamb axis on the origin (RelativeLocation ${Number(loc.X).toFixed(3)}, ${Number(loc.Y).toFixed(3)}, ${loc.Z})`);
+}
+
+// The post LD must equal the stock LD with exactly the intended edits (renamed package/export, post mesh, post BP class).
+function verifyLd(stock, intended, back) {
+  assert(back.FolderName === game(OUT.postLd), `LD package ${back.FolderName}`);
+  const d = exportNamed(back, leaf(OUT.postLd)).Data;
+  assert(prop(d, 'BlueprintMesh', 'LD').Value.AssetPath.AssetName === objPath(OUT.postMesh), 'LD BlueprintMesh is not the post mesh');
+  const cls = prop(d, 'Classes', 'LD').Value.map((c) => c.Value.AssetPath.AssetName);
+  const sCls = prop(exportNamed(stock, leaf(STOCK.frameLd)).Data, 'Classes', 'stock LD').Value.map((c) => c.Value.AssetPath.AssetName);
+  assert(cls[0] === objPath(OUT.postBp, '_C') && same(cls.slice(1), sCls.slice(1)), `LD Classes ${cls}`);
+  assert(same(exportNamed(back, leaf(OUT.postLd)).Data, exportNamed(intended, leaf(OUT.postLd)).Data), 'LD data differs from the intended data');
+  assert(countOf(JSON.stringify(back), 'Door_Frame_A') === 0 && countOf(JSON.stringify(back), 'Grass_A_Frame') === 0, 'LD still names the frame');
+  PASS(`LD ${leaf(OUT.postLd)}: BlueprintMesh = post mesh, Classes[0] = BP_Door_Post_A_C then the stock ancestry, no frame name`);
 }
 
 function verifyTable(key, stock, expected, back) {
@@ -443,16 +491,19 @@ function verifyTable(key, stock, expected, back) {
     const want = { SlotType: 'EBuildingSlotType::Cell', bUseAlternateSlotType: true, AlternateSlotType: 'EBuildingSlotType::None', EmbedMode: 'EBuildingGroundEmbedMode::Encouraged' };
     for (const [k, v] of Object.entries(want)) assert(field(row, 'PlacementData.' + k, ROW).Value === v, `row PlacementData.${k}`);
     assert(field(row, 'GridPlacementData.bPermitZoopZ', ROW).Value === true && field(row, 'GridPlacementData.bOverrideZoopAxes', ROW).Value === true, 'row zoop');
-    assert(same(field(row, 'LocalizedDisplayName', ROW), field(s.find((r) => r.Name === 'DoorFrame').Value, 'LocalizedDisplayName', 'DoorFrame')), 'row display name is not "Door Frame"');
-    PASS(`${leaf(OUT[key])}: ${s.length} stock rows unchanged + ${ROW} (actor BP_Door_Post_A_C, Cell slot, alternate None, Encouraged, vertical zoop, "Door Frame" name)`);
+    const pil = s.find((r) => r.Name === PILLAR_ROW).Value;
+    for (const n of PILLAR_ROW_FIELDS) assert(same(field(row, n, ROW), field(pil, n, PILLAR_ROW)), `row ${n} is not the stock ${PILLAR_ROW}'s`);
+    for (const [n, id] of Object.entries(PILLAR_STRING_IDS)) assert(field(row, n + '.StringID', ROW).Value === id, `row ${n} string id`);
+    assert(field(row, 'Icon', ROW).Value.AssetPath.AssetName === PILLAR_ICON, 'row icon is not ICO_TS_EXT_Pillar_Log_A');
+    PASS(`${leaf(OUT[key])}: ${s.length} stock rows unchanged + ${ROW} (actor BP_Door_Post_A_C, Cell slot, alternate None, Encouraged, vertical zoop, name "Stem Pillar" (string 292/293), pillar icon)`);
   } else {
     assert(field(row, 'Building.RowName', ROW).Value === ROW, 'recipe Building.RowName');
     assert(field(row, 'Visibility', ROW).Value === 'ERecipeVisibility::Visible', 'recipe visibility');
     assert(field(row, 'MetaBuilding.Building.RowName', ROW).Value === 'None', 'recipe meta-building');
     assert(field(row, 'CategoryTag.TagName', ROW).Value === 'Recipe.Building.Structure.Passages', 'recipe category');
     const req = field(row, 'Requirements', ROW).Value;
-    assert(req.length === 1 && field(req[0].Value, 'Item.RowName', 'req').Value === 'FiberWoven' && prop(req[0].Value, 'ItemCount', 'req').Value === 1, 'recipe cost is not 1 FiberWoven');
-    PASS(`${leaf(OUT[key])}: ${s.length} stock rows unchanged + ${ROW} (builds ${ROW}, Visible, no meta-building, Passages, 1 FiberWoven)`);
+    assert(req.length === 1 && field(req[0].Value, 'Item.RowName', 'req').Value === 'Log' && prop(req[0].Value, 'ItemCount', 'req').Value === 1, 'recipe cost is not 1 Log (weed stem)');
+    PASS(`${leaf(OUT[key])}: ${s.length} stock rows unchanged + ${ROW} (builds ${ROW}, Visible, no meta-building, Passages, 1 Log = weed stem, no rope)`);
   }
 }
 
@@ -514,22 +565,28 @@ function verifyZen(o) {
   const stockMeshId = exportId(sMesh, leaf(STOCK.frameMesh)), postMeshId = exportId(bMesh, leaf(OUT.postMesh));
   assert(stockMeshId !== postMeshId, 'post mesh has the stock frame mesh object id');
   PASS(`zen ${leaf(OUT.postMesh)}: stock imports (${sMesh.imports.length}) + to-zen trait ${TOZEN_APPENDED.mesh}; new object id ${postMeshId}`);
+  const sLd = stock(STOCK.frameLd), bLd = built(OUT.postLd);
+  check(leaf(OUT.postLd), bLd.imports, sLd.imports);
+  const stockLdId = exportId(sLd, leaf(STOCK.frameLd)), postLdId = exportId(bLd, leaf(OUT.postLd));
+  assert(stockLdId !== postLdId, 'post LD has the stock LD object id');
+  PASS(`zen ${leaf(OUT.postLd)}: import map identical to stock LD (${sLd.imports.length}); new object id ${postLdId}`);
   const sBp = stock(STOCK.frameBp), bBp = built(OUT.postBp);
   const swap = {
     [stockMeshId]: postMeshId,
+    [stockLdId]: postLdId,
     [exportId(stock(SHAPE.from), leaf(SHAPE.from))]: exportId(stock(SHAPE.to), leaf(SHAPE.to)),
   };
-  assert(Object.keys(swap).every((id) => sBp.imports.filter((x) => x === id).length === 1), 'stock BP does not import the frame mesh and SHAPE_Wall exactly once');
-  check(leaf(OUT.postBp), bBp.imports, [...sBp.imports.map((x) => swap[x] || x), ...TOZEN_APPENDED.bp, ...BP_SOCKET_IMPORTS.map((n) => exportId(bMesh, n))]);
+  assert(Object.keys(swap).every((id) => sBp.imports.filter((x) => x === id).length === 1), 'stock BP does not import the frame mesh, frame LD and SHAPE_Wall exactly once');
+  check(leaf(OUT.postBp), bBp.imports, [...sBp.imports.map((x) => swap[x] || x), exportId(bLd, 'TeamComponent'), ...BP_SOCKET_IMPORTS.map((n) => exportId(bMesh, n))]);
   const sIds = new Set(sBp.exports.map((e) => e.id).filter((x) => x !== NULL_ID));
   assert(bBp.exports.every((e) => e.id === NULL_ID || !sIds.has(e.id)), 'BP exports reuse stock BP_Door_Frame_A object ids');
-  PASS(`zen ${leaf(OUT.postBp)}: stock imports (${sBp.imports.length}) with frame mesh -> post mesh and SHAPE_Wall -> SHAPE_Pillar, + to-zen trait ${TOZEN_APPENDED.bp} + post mesh ${BP_SOCKET_IMPORTS}; object ids all new`);
+  PASS(`zen ${leaf(OUT.postBp)}: stock imports (${sBp.imports.length}) with frame mesh -> post mesh, frame LD -> post LD and SHAPE_Wall -> SHAPE_Pillar, + post LD TeamComponent + post mesh ${BP_SOCKET_IMPORTS}; object ids all new`);
 }
 
 // ---- Zen graph data: external arcs must match stock ---------------------------------------------------------------
 // retoc to-zen rewrites every external arc From from the stock 0 to -1 (wait for the whole package), which makes a
 // load-order cycle Table_AllItems.b1 <-> Table_BuildingRecipes.b0 (docs/GOTCHAS.md). fixArcs puts stock's From back.
-const STOCK_OF = { postBp: 'frameBp', postMesh: 'frameMesh', buildings: 'buildings', allBuildings: 'allBuildings', recipes: 'recipes', allRecipes: 'allRecipes' };
+const STOCK_OF = { postBp: 'frameBp', postMesh: 'frameMesh', postLd: 'frameLd', buildings: 'buildings', allBuildings: 'allBuildings', recipes: 'recipes', allRecipes: 'allRecipes' };
 const le = (h) => h.match(/../g).reverse().join('');
 function zenArcs(b) { // imported-package arcs of the graph data: [{ id (u64 as read LE), pos (of From), from, to }]
   const u32 = (o) => b.readUInt32LE(o);
@@ -614,6 +671,7 @@ function verifyArcs(o) {
 function verify(stockDir, backDir, o) {
   const { axis, docs, stock } = build(stockDir);
   verifyMesh(stock.frameMesh, load(backDir, OUT.postMesh));
+  verifyLd(stock.frameLd, docs.postLd, load(backDir, OUT.postLd));
   verifyBp(stock, docs.postBp, load(backDir, OUT.postBp), axis);
   for (const k of ['buildings', 'allBuildings', 'recipes', 'allRecipes']) verifyTable(k, stock[k], docs[k], load(backDir, OUT[k]));
   verifyZen(o);
