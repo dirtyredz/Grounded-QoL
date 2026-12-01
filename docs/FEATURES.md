@@ -1,6 +1,6 @@
 # FEATURES
 
-Capability inventory, 2026-11-29. Built from Steam build 18247588.
+Capability inventory, 2026-12-01. Built from Steam build 18247588.
 
 | Capability | Status / evidence | Where |
 |---|---|---|
@@ -15,3 +15,4 @@ Capability inventory, 2026-11-29. Built from Steam build 18247588.
 | Optional triangle crosshair (per PC) | `zzGroundedQoL_Crosshair_P`: white upward triangle, 4 px black outline, tip on the aim point; works with in-game Reticle Size/Opacity; client-side cosmetic, also changes the turret reticle. Rebuild is byte-identical. Install with `-Crosshair` (`-Undo`, `-DryRun`) | `tools/pak/transplant-crosshair.js`, `tools/pak/crosshair-art.js`, `scripts/pak/build-crosshair.ps1` |
 | Optional free placement (experimental, per PC) | `zzGroundedQoL_FreePlace_P` loosens terrain-penetration limits for buildables that inherit the default; may do nothing for pieces with their own settings (ladders). `-FreePlace` installs, `-FreePlace -Undo` removes only those files (game closed; `-DryRun`). Pak files provided separately; tooling not yet promoted | `scripts/install/install-paks.ps1` |
 | Optional free slope (experimental, per PC) | `zzGroundedQoL_FreeSlope_P` sets MaxSlope 20 -> 360 in 7 building tables (no Too Steep). Install on every PC in multiplayer (host likely re-checks). Ladder ground-snap is native, not feasible pak-only. `-FreeSlope` installs, `-FreeSlope -Undo` removes only those files (game closed; `-DryRun`). Pak files provided separately | `scripts/install/install-paks.ps1` |
+| Optional Wooden Post (door-frame jamb as its own buildable, per PC, all players) | `zzDoorPost_P`: one Weed Stem, no rope, Structure > Passages, snaps to corners (stock pillar Cell shape), stays a post after building and save/load, own name "Wooden Post" (English only) and own icon. **Live-tested solo on Valhalla only (2026-12-01, copy world, UE4SS off, branch `door-post` @ 51790a1); not merged, not released, not installed elsewhere.** Unverified: uninstall with a placed post, multiplayer, damage/repair/recycle/support, non-English names. Do not install with FreeSlope. Built by `build-doorpost.ps1`; ship only the tested trio (Docket dk-f024d475) | `tools/pak/doorpost/`, `scripts/pak/build-doorpost.ps1`, [DOORPOST-TEST.md](DOORPOST-TEST.md) |

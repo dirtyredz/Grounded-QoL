@@ -1,6 +1,6 @@
 # STRUCTURE - Grounded QoL
 
-<!-- Last layout refresh: 2026-11-30 -->
+<!-- Last layout refresh: 2026-12-01 -->
 
 Standalone public repo for the Grounded QoL pak mod. It holds the build and install scripts, the patch
 tooling and the living docs. No game assets, built paks or tool binaries are ever tracked.
@@ -59,7 +59,7 @@ docs/
   TESTING.md
   TOOLS.md
   items/
-    dk-*.md   (12 Docket items, via dk only)
+    dk-*.md   (21 Docket items, via dk only)
 scripts/
   install/
     install-paks.ps1

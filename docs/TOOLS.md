@@ -22,3 +22,16 @@ gh release download v1.1.0 -R atenfyr/UAssetGUI -p 'UAssetGUI.exe' -D $d
 
 Not used: FModel (browse assets), UEcastoc / Grounded Mod Manager as repack alternatives; no `.usmap` is
 needed (see [GOTCHAS.md](GOTCHAS.md)).
+
+## DoorPost tools (`tools/pak/doorpost/`, Node stdlib only)
+
+Driven by `scripts/pak/build-doorpost.ps1` (needs retoc and UAssetGUI like the main build). Flags: `-DryRun`, `-ToolsDir` (default `C:\Tools\grounded`), `-GameDir` (default the Steam install; **must be a stock-only Paks mirror**: hardlinks of `pakchunk0-WindowsNoEditor.*` and `global.*` under `Maine\Content\Paks`, no zz*/Hauling* container, or the stock baseline asserts fail), `-InstalledGameDir` (where the Steam build id is read), `-SteamBuildId` (override when it cannot be read).
+
+| File | Commands / role |
+|---|---|
+| `doorpost.js` | `outputs`, `assets` (lists), `patch` (stock baseline asserts, then the JSON edits: post BP, post LD, post mesh, 4 table rows), `fix-arcs` (after to-zen: reset each external arc `From=-1` to the stock value and re-pack), `verify` (read-back JSON, text, icon, Zen import-map and arc asserts) |
+| `text-icon.js` | the two string-table entries (ids 90001/90002 in `Text_enus` and `Text_en`) and the `ICO_TS_EXT_Door_Post_A` Texture2D package (clone, mips, `.ubulk`, asserts) |
+| `icon-art.js` | icon pixels (crop/scale of the stock icon), DXT5 encoder, preview PNG |
+| `jsonutil.js` | shared assert and lookup helpers |
+
+The output trio is `dist\zzDoorPost_P.*` plus `zzDoorPost_P.build.txt` (SHA256s). The `Git:` line in that file is HEAD at build time; a trio built from an uncommitted tree names the previous commit.

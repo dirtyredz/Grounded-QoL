@@ -97,6 +97,10 @@ powershell -File scripts\install\install-paks.ps1 -FreePlace          # on (add 
 powershell -File scripts\install\install-paks.ps1 -FreePlace -Undo    # off: removes only the free placement files
 ```
 
+## Optional: Wooden Post (experimental, every player)
+
+A separate pak, `zzDoorPost_P`, adds a "Wooden Post" building (one door-frame jamb, 1 Weed Stem, Structure > Passages) that snaps to corners like a pillar. Live-tested solo only; not part of the main install, not released, and it conflicts with `zzGroundedQoL_FreeSlope_P` (both write the building tables). Build with `scripts\pak\build-doorpost.ps1` (stock-only Paks copy); test steps in [docs/DOORPOST-TEST.md](docs/DOORPOST-TEST.md). Every player in multiplayer would need it, and the uninstall behaviour with a placed post is not yet tested.
+
 ## Optional: free slope (experimental, per PC)
 
 A separate pak, `zzGroundedQoL_FreeSlope_P`, raises `MaxSlope` from 20 to 360 in 7 building tables, so the Too Steep
@@ -123,7 +127,7 @@ powershell -File scriptsinstallinstall-paks.ps1 -FreeSlope -Undo    # off: remov
 ## Documentation
 
 [STRUCTURE.md](STRUCTURE.md) (where things live) | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (how a Grounded pak mod
-is built) | [docs/GOTCHAS.md](docs/GOTCHAS.md) | [docs/TESTING.md](docs/TESTING.md) | [docs/DECISIONS.md](docs/DECISIONS.md) |
+is built) | [docs/GOTCHAS.md](docs/GOTCHAS.md) | [docs/TESTING.md](docs/TESTING.md) | [docs/DOORPOST-TEST.md](docs/DOORPOST-TEST.md) | [docs/DECISIONS.md](docs/DECISIONS.md) |
 [docs/ROADMAP.md](docs/ROADMAP.md) | [CHANGELOG.md](CHANGELOG.md) | [RELEASING.md](RELEASING.md)
 
 ## License

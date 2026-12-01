@@ -2,6 +2,10 @@
 
 Choices worth not re-litigating, newest first.
 
+## 2026-12-01 - DoorPost: live test PASSED, ship only the tested trio
+
+**Decision:** `zzDoorPost_P` as built at 51790a1 passed the owner's solo live test (Valhalla, copy world, UE4SS off): boots, 1 Weed Stem, no rope ring, corner snap, stays a post after build and save/load, collision, own name and icon. It stays an optional pak, not merged or installed anywhere else until the uninstall test (`dk-c6e1ef69`) passes. **Why this trio:** to-zen is not deterministic, so the three files that were tested (hashes in `dist\zzDoorPost_P.build.txt` and `dk-f024d475`) are the only ones to test further or ship; a rebuild needs a new live test. **Lessons now in GOTCHAS:** to-zen external arcs From=-1 (`fix-arcs`), a BP's own `LiteData`, name strings are table ids (90001/90002), icon = new Texture2D.
+
 ## 2026-11-30 - DoorPost: own name "Wooden Post" and own icon
 
 **Decision:** the owner rejected the stock "Stem Pillar" name and the reused pillar icon. `zzDoorPost_P` now also carries `Text_enus` and `Text_en` with two added `game/buildings` entries (90001 "Wooden Post", 90002 "A single wooden post.", far above the stock max 952), and a new `ICO_TS_EXT_Door_Post_A` Texture2D (128x128 DXT5, 8 mips): the right jamb of the stock Door Frame icon cropped and scaled 1.25x into a new image. The `DoorPostGrass` building row keeps `StringTableID` 22 and points its name/description at 90001/90002 and `Icon` at the new package. **Why:** an own text key never edits a vanilla string. **Known limits:** non-English languages lack the ids; the icon reuses pixels of a vanilla icon (a procedural pole is the alternative if "own" means hand-drawn); the texture is verified structurally only. **Fallbacks (single-row edits):** string ids back to 292/293; `Icon` back to the pillar path.
