@@ -16,7 +16,8 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
 | CozinessRange 4000 | `Blueprints/Global/GlobalBuildingData` | `GlobalBuildingData.CozinessCheckRadius` (Float) | not serialized (native 2000) |
 | Backpack 50 slots | `Blueprints/Player/BP_SurvivalPlayerCharacter` | `InventoryComponent.MaxSize` (Int) | 40 |
 | Death pack 60 | `Blueprints/Items/BP_Backpack_Player` + `LiteData/Blueprints/Items/LD_Backpack_Player{,_Female01,_Female02,_Male01,_Male02}` | `InventoryComponent.MaxSize` (Int) | 50 (BP, base LD), 40 (gendered LD) |
-| Main screen 5 rows | `UI/UI_InventoryInterface` | ubergraph `PopulateItemGrid(IntConst 4, IntConst 10)`; `CanvasPanelSlot_3` Top/Bottom, `CanvasPanelSlot_16`/`_21` Top (-90 per extra row) | 4 rows; -232/360, -424.54, -427.2 |
+| Main screen 5 rows | `UI/UI_InventoryInterface` | ubergraph `PopulateItemGrid(IntConst 4, IntConst 10)`; `CanvasPanelSlot_3` Top (centre, alignment 0.5: +45/row) and Bottom (height, +90/row); `CanvasPanelSlot_14` (description) and `_13` (hotpouch) Top +90/row | 4 rows; -232/360, -48, 268 |
+| Chest/shared backpack panel 5 rows | `UI/Container/UI_Container_BackpackSide` | `CanvasPanelSlot_3` (ScrollBox), `_4` (Darkener), `_5` (Background) Bottom (height, top-left anchor) +90/row, so the scroll box shows every row | 375, 372.87, 373 |
 | Shared backpack section 5 rows | `UI/UI_InventoryGridSection_Backpack` | `PlayerInventoryGrid.MaxRows` (Int) | 4 |
 | Stack sizes x4 | `Blueprints/Global/GlobalItemData` | `StackSizes` (tag -> int map) | Default 10, Ammo 30, Single 1, Food 5, Resource 10, LargeResource 5, UpgradeStones 99 |
 
