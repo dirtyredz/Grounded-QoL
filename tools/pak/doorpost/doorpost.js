@@ -46,10 +46,15 @@ const PLACEMENT_FIELDS = ['SlotType', 'bUseAlternateSlotType', 'AlternateSlotTyp
 const GRID_FIELDS = ['bOverrideZoopAxes', 'bPermitZoopX', 'bPermitZoopY', 'bPermitZoopZ', 'bZoopAlternateRotationZ'];
 // Import ids retoc to-zen appends even when the UNMODIFIED stock asset is converted (feasibility control runs,
 // .tmp/post-feasibility/exp*): they are a to-zen trait, not our edits. Anything else beyond the expected map fails.
+// They are the legacy imports retoc to-legacy adds for cross-package preload arcs (mesh: StaticMeshSocket_4 of the
+// _Combined mesh; BP: LD TeamComponent, then StaticMeshSocket_6 of the mesh, whose id is the post mesh's own socket).
 const TOZEN_APPENDED = {
   mesh: ['abb3e251724feafa'],
-  bp: ['8231eab259febfb4', 'b35f58b070124559'],
+  bp: ['8231eab259febfb4'],
 };
+// Mesh exports the BP imports (stock: non-public sockets). to-zen must resolve them inside our container, so they are
+// made RF_Public in the post mesh (the stock cook dropped these imports instead).
+const BP_SOCKET_IMPORTS = ['StaticMeshSocket_6'];
 const BOGUS_IMPORT = 'bb87456e1e092ef9'; // the corrupt "UnknownExport" hash (docs/GOTCHAS.md, Build)
 const NULL_ID = 'ffffffffffffffff';
 
@@ -184,6 +189,11 @@ function makeMesh(stock) {
   assert(doc.FolderName === game(from), 'mesh FolderName is not the stock package');
   doc.FolderName = game(to);
   exportNamed(doc, leaf(from)).ObjectName = leaf(to);
+  for (const n of BP_SOCKET_IMPORTS) {
+    const e = exportNamed(doc, n);
+    assert(e.ObjectFlags === 'RF_Transactional', `mesh ${n} flags ${e.ObjectFlags}`);
+    e.ObjectFlags = 'RF_Public, RF_Transactional';
+  }
   const left = JSON.stringify(doc).replace(/TS_EXT_Door_Grass_A_Frame_Combined/g, '');
   assert(countOf(left, 'TS_EXT_Door_Grass_A_Frame') === 0, 'mesh: a stock self-reference survived the rename');
 
@@ -230,6 +240,9 @@ function makeBp(stock, pillar, axis) {
     imp(doc, obj).ObjectName = leaf(b);
     imp(doc, pkg).ObjectName = game(b);
   }
+  const meshImp = importIndex(doc, (x) => x.ObjectName === leaf(OUT.postMesh), 'BP post mesh import');
+  const fromMesh = doc.Imports.filter((x) => x.OuterIndex === meshImp).map((x) => x.ObjectName);
+  assert(same(fromMesh, BP_SOCKET_IMPORTS), `BP imports from the mesh: ${fromMesh}`);
 
   const cdo = exportNamed(doc, `Default__${to}_C`).Data;
   const pcdo = exportNamed(pillar, `Default__${leaf(STOCK.pillarBp)}_C`).Data;
@@ -440,7 +453,7 @@ function zenChunk(b) {
   const imports = [];
   for (let p = importOff; p < exportOff; p += 8) imports.push(hex(b.readBigUInt64LE(p)));
   const exports = [];
-  for (let p = exportOff; p < bundlesOff; p += 72) exports.push({ name: names[u32(p + 16)], id: hex(b.readBigUInt64LE(p + 56)) });
+  for (let p = exportOff; p < bundlesOff; p += 72) exports.push({ name: names[u32(p + 16)] + (u32(p + 20) ? '_' + (u32(p + 20) - 1) : ''), id: hex(b.readBigUInt64LE(p + 56)) });
   return { imports, exports };
 }
 function retocRun(retoc, args) {
@@ -489,10 +502,10 @@ function verifyZen(o) {
     [exportId(stock(SHAPE.from), leaf(SHAPE.from))]: exportId(stock(SHAPE.to), leaf(SHAPE.to)),
   };
   assert(Object.keys(swap).every((id) => sBp.imports.filter((x) => x === id).length === 1), 'stock BP does not import the frame mesh and SHAPE_Wall exactly once');
-  check(leaf(OUT.postBp), bBp.imports, [...sBp.imports.map((x) => swap[x] || x), ...TOZEN_APPENDED.bp]);
+  check(leaf(OUT.postBp), bBp.imports, [...sBp.imports.map((x) => swap[x] || x), ...TOZEN_APPENDED.bp, ...BP_SOCKET_IMPORTS.map((n) => exportId(bMesh, n))]);
   const sIds = new Set(sBp.exports.map((e) => e.id).filter((x) => x !== NULL_ID));
   assert(bBp.exports.every((e) => e.id === NULL_ID || !sIds.has(e.id)), 'BP exports reuse stock BP_Door_Frame_A object ids');
-  PASS(`zen ${leaf(OUT.postBp)}: stock imports (${sBp.imports.length}) with frame mesh -> post mesh and SHAPE_Wall -> SHAPE_Pillar, + to-zen trait ${TOZEN_APPENDED.bp.join(',')}; object ids all new`);
+  PASS(`zen ${leaf(OUT.postBp)}: stock imports (${sBp.imports.length}) with frame mesh -> post mesh and SHAPE_Wall -> SHAPE_Pillar, + to-zen trait ${TOZEN_APPENDED.bp} + post mesh ${BP_SOCKET_IMPORTS}; object ids all new`);
 }
 
 function verify(stockDir, backDir, o) {

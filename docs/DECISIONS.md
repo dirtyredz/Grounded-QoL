@@ -2,6 +2,12 @@
 
 Choices worth not re-litigating, newest first.
 
+## 2026-11-30 - DoorPost prototype: a jamb on the stock pillar shape, own container
+
+**Decision:** `zzDoorPost_P` (separate trio, built by `build-doorpost.ps1`) adds `BP_Door_Post_A` (renamed copy of `BP_Door_Frame_A`) and `TS_EXT_Door_Grass_A_Post` (frame mesh with materials 0/2/3 collapsed, lintel and left hulls `NoCollision`) plus one `DoorPostGrass` row in the two building and two recipe tables. The BP uses the stock `SHAPE_Pillar`; the row copies the stock `PillarLog` placement (Cell slot, alternate None, Encouraged, vertical zoop) and the BP takes the pillar's `PlacementSocketLocations`/`CenterOffset` so the sockets match the shape. Not instanced (the `_Combined` full-frame mesh never draws); frame health, LiteData, name and icon reused; recipe Visible, 1 Woven Fiber, own tile.
+**Origin-centred jamb:** `Building.RelativeLocation` = minus the kept jamb hull's XY midpoint (0, -134.673, 0), so the jamb axis sits on the actor origin = the shape's (0,0,0) snap point, aiming at the grid corner. The stock pillar instead draws in the middle of its 150 cm socket square (sockets 0..150, centre 75,75). If the live test shows the post off the wanted corner, the one-number alternative is the pillar's inset (add 75,75).
+**Why:** the owner asked for a post that snaps like a pillar at corners; no `Corner` slot exists in this build, `Cell` is what stock pillars use. Cell-centre-only placement is not accepted without the owner's OK. Live behaviour (snap, occupancy, per-hull collision, new packages without asset-registry entries) is unproven until the owner's test (`DOORPOST-TEST.md`).
+
 ## 2026-11-29 - Optional crosshair: the triangle ships, plus and dot dropped
 
 **Decision:** the optional per-client `zzGroundedQoL_Crosshair_P` ships one reticle, a white upward triangle with a black outline (tip on the aim point). A plus and a dot were tried and dropped.

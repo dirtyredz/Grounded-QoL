@@ -92,6 +92,15 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
   stable). -> A release must ship the binaries that were tested in game, not a fresh rebuild; record their SHA256
   in the release notes and have `install-paks.ps1` verify against those.
 
+## DoorPost pak (prototype)
+
+- **Section number is not the material index.** -> In `TS_EXT_Door_Grass_A_Frame` sections 0-4 use materials 0,1,3,4,2 (left wrap, right wrap, left jamb, right jamb, lintel). -> `doorpost.js` collapses by material (0, 2, 3) and asserts each material's geometry side in all 6 LODs.
+- **The recipe's target is a nested row handle.** -> `Building.RowName` sits inside the recipe struct; the scratch tool's text replace missed it. -> Edit it by dotted field path and assert it on read-back.
+- **to-legacy adds imports the stock zen map does not have** (cross-package preload arcs: the BP gets LD `TeamComponent` and the mesh's `StaticMeshSocket_6`, the mesh gets the `_Combined` mesh's `StaticMeshSocket_4`), so to-zen maps are stock + those at the tail. -> `doorpost.js` expects exactly the stock map with the two intended swaps plus those tail ids; anything else fails.
+- **to-zen refuses an import of a non-public export inside the same container.** -> "Failed to find export ... staticmeshsocket_6": the BP imports the mesh's socket, which is not `RF_Public`. -> The post mesh marks `StaticMeshSocket_6` `RF_Public`.
+- **FreeSlope overlaps.** -> `zzGroundedQoL_FreeSlope_P` also writes `Table_AllBuildings` and `Table_Buildings_FortBuilding`; with both installed one table set wins. -> Install one or build a combined pak; the build script warns on any overlapping container.
+- **SHAPE_Pillar occupies a whole cell** (Cell 0,0,0 and 0,0,1 plus a floor slot) even for this thin post, so it may block a wall or a second post next to it.
+
 ## Crosshair pak
 
 - **Outer-opacity cap.** The stock `UI_Crosshair` ubergraph sets the black outline opacity to MapRange(ReticleOpacity, 0..1 -> 0..0.5), so the outline never exceeds half the inner opacity. The transplant patches that cap constant 0.5 -> 1.0 in place (exactly one occurrence, or it fails).
