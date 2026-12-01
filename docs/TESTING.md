@@ -49,3 +49,11 @@ check values.
 
 Launching the game from a non-interactive session (ssh, service) runs it in session 0, where it GPU-crashes;
 use an interactive session or scheduled task.
+
+## Wooden Post (`zzDoorPost_P`)
+
+Own checklist: [DOORPOST-TEST.md](DOORPOST-TEST.md) (9 rows, solo, copy world, UE4SS off).
+
+**Result 2026-12-01 about 12:05 AM CT (owner, solo, Valhalla, copy world, UE4SS off, branch `door-post` @ 51790a1): PASS.** Boots; recipe 1 Weed Stem (no rope); no rope ring; snaps to corners; stays a post after building and after save/load; collision OK; own name "Wooden Post" and own icon. Trio SHA256 in `dist\zzDoorPost_P.build.txt` and Docket `dk-f024d475`. Earlier failed runs (startup spin from to-zen arcs, built piece reverting to a Door Frame) are in GOTCHAS.
+
+Not yet tested: remove-pak-and-load uninstall (`dk-c6e1ef69`, gate for keeping it installed), multiplayer (`dk-285849a4`), damage/repair/support (`dk-d0539efa`), recycle hook (`dk-1039207a`), non-English names (`dk-d03a197b`), FreeSlope coexistence (`dk-b5c11102`).

@@ -5,6 +5,8 @@ shape (`SHAPE_Pillar`, Cell slot), with the jamb's axis on the actor origin. Tab
 (a tile under Structure > Passages), cost 1 Weed Stem, no unlock needed.
 Plan: `docs/plans/door-post.md` in the workspace repo. Built by `scripts/pak/build-doorpost.ps1`.
 
+**Result: PASS (owner, solo, Valhalla, 2026-12-01 about 12:05 AM CT, build 51790a1).** Rows 1-5 and 7-9 passed as described (boots, 1 stem and no rope, snaps to corners, stays a post after building and after save/load, collision OK, own name and icon); see docs/TESTING.md. Rows 6 (compare with a stock pillar) was not separately recorded.
+
 ## Before (game closed)
 
 1. Use the exact trio from `dist\` and check its SHA256 against `dist\zzDoorPost_P.build.txt`
