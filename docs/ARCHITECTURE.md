@@ -30,8 +30,17 @@ game Paks dir --retoc to-legacy--> legacy .uasset/.uexp --UAssetGUI tojson--> JS
 
    stock UI_Crosshair + 2 reticle textures --transplant-crosshair.js (in-place edits + generated DXT5 art)--> zzGroundedQoL_Crosshair_P.*
    (optional per-PC pak, built separately by build-crosshair.ps1)
+
+   stock door-post assets --retoc to-legacy + UAssetGUI tojson--> JSON --doorpost.js patch (+ text-icon.js, icon-art.js, jsonutil.js)--> legacy assets
+   legacy assets --retoc to-zen--> --doorpost.js fix-arcs (Zen arc repair)--> retoc verify --> doorpost.js verify (read-back asserts) --> zzDoorPost_P.*
 ```
 
+- DoorPost: `scripts/pak/build-doorpost.ps1` drives `tools/pak/doorpost/`. JSON asset work (stock baseline asserts,
+  post BP/LD/mesh and table edits in `doorpost.js`, string-table and icon packages in `text-icon.js` and `icon-art.js`,
+  shared helpers in `jsonutil.js`) ends at the legacy assets. `retoc to-zen` then writes the container; `doorpost.js
+  fix-arcs` repairs it at the Zen level (resets each external arc `From=-1` to the stock value and re-packs), and
+  `retoc verify` plus `doorpost.js verify` (JSON, text, icon, Zen import-map and arc asserts) read it back. See
+  TOOLS.md and GOTCHAS.md (DoorPost pak).
 - Extract: `retoc to-legacy --version UE4_27 -f <name> "<Paks dir>" <out>` (the Paks **directory** is the
   input; `global.utoc` is required).
 - Dump/load: `UAssetGUI tojson|fromjson <in> <out> VER_UE4_27`. No `.usmap` needed: assets use tagged
