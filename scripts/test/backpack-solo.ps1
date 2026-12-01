@@ -1,17 +1,16 @@
 <#
 .SYNOPSIS
-  Owner-run helper for the 50-slot backpack in-game checks: back up saves, install the probe or full pak set, restore afterwards. Never launches the game.
+  Owner-run helper for the 50-slot backpack in-game checks: back up saves, install the full pak set, restore afterwards. Never launches the game.
 
 .DESCRIPTION
   Exactly one mode:
-    -Probe          install the dist\probe pak set (chest rows only).
     -Full           install the dist pak set (Slice A: 50-slot backpack).
-    -Undo           put the pak files back the way they were before the first -Probe/-Full (from the backup's
+    -Undo           put the pak files back the way they were before the first -Full (from the backup's
                     paks-original folder; if none were installed, removes the test paks). Does NOT touch saves.
     -RestoreSaves <backupDir>
-                    explicit save restore from a backup folder printed by -Probe/-Full. The current
+                    explicit save restore from a backup folder printed by -Full. The current
                     Saved Games\Grounded folder is renamed to Grounded.pre-restore-<stamp> (never deleted), then the backup is copied in.
-  Install modes FIRST copy the whole Saved Games\Grounded folder (and the currently installed zz*_P pak files) to
+  -Full FIRST copy the whole Saved Games\Grounded folder (and the currently installed zz*_P pak files) to
   <repo>\.tmp\backpack-backups\<stamp>\, verify the copy (file count and bytes), log the path, then call
   scripts\install\install-paks.ps1 -PakDir <set> for the real hash-verified pak copy. They refuse if Grounded is
   running, or if an earlier backup was never undone (run -Undo first, so the original paks are not overwritten in the backup).
@@ -19,8 +18,6 @@
   saves on the next launch: test on a copied/throwaway world.
   Runs from any directory; ends "OK (exit 0)" / "FAILED (exit N)". Exit: 0 done (or dry run), 1 prerequisite refused, 2 failure.
 
-.PARAMETER Probe
-  Install dist\probe.
 .PARAMETER Full
   Install dist (Slice A).
 .PARAMETER Undo
@@ -36,7 +33,6 @@
 #>
 [CmdletBinding()]
 param(
-  [switch]$Probe,
   [switch]$Full,
   [switch]$Undo,
   [string]$RestoreSaves,
@@ -49,9 +45,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\lib\owner-run.ps1')
 Initialize-OwnerRun 'backpack-solo'
 
-$modes = @($Probe.IsPresent, $Full.IsPresent, $Undo.IsPresent, [bool]$RestoreSaves) | Where-Object { $_ }
-if (@($modes).Count -ne 1) { Complete-OwnerRun 1 'Pick exactly one of -Probe, -Full, -Undo, -RestoreSaves <backupDir>.' }
-$modeName = if ($Probe) { 'Probe' } elseif ($Full) { 'Full' } elseif ($Undo) { 'Undo' } else { 'RestoreSaves' }
+$modes = @($Full.IsPresent, $Undo.IsPresent, [bool]$RestoreSaves) | Where-Object { $_ }
+if (@($modes).Count -ne 1) { Complete-OwnerRun 1 'Pick exactly one of -Full, -Undo, -RestoreSaves <backupDir>.' }
+$modeName = if ($Full) { 'Full' } elseif ($Undo) { 'Undo' } else { 'RestoreSaves' }
 Write-Log "Backpack solo test: $modeName ($(if ($DryRun) { 'dry run' } else { 'execute' })). Repo: $script:RepoRoot"
 
 $exts = 'pak', 'ucas', 'utoc'
@@ -100,7 +96,7 @@ if ($RestoreSaves) {
 
 if ($Undo) {
   $b = Get-LatestBackup
-  if (-not $b -and $DryRun) { Write-Log "DRY RUN: no backup under $backupRoot yet, so a real -Undo would refuse (nothing to undo). Run -Probe or -Full first."; Complete-OwnerRun 0 }
+  if (-not $b -and $DryRun) { Write-Log "DRY RUN: no backup under $backupRoot yet, so a real -Undo would refuse (nothing to undo). Run -Full first."; Complete-OwnerRun 0 }
   if (-not $b) { Complete-OwnerRun 1 "No backup under $backupRoot; nothing to undo." }
   $marker = Join-Path $b.FullName 'undone'
   if (Test-Path -LiteralPath $marker) { Complete-OwnerRun 1 "Latest backup $($b.FullName) was already undone." }
@@ -119,9 +115,9 @@ if ($Undo) {
   Complete-OwnerRun 0
 }
 
-# Install modes (-Probe / -Full)
+# Install mode (-Full)
 $distRoot = Join-Path $script:RepoRoot 'dist'
-$set = if ($Probe) { Join-Path $distRoot 'probe' } else { $distRoot }
+$set = $distRoot
 foreach ($n in $zzNames) { foreach ($e in $exts) {
   if (-not (Test-Path -LiteralPath (Join-Path $set "$n.$e"))) { Complete-OwnerRun 1 "Missing $set\$n.$e" }
 } }
