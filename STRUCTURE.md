@@ -15,7 +15,7 @@ tooling and the living docs. No game assets, built paks or tool binaries are eve
 - `scripts/test/` - `solo-test.ps1`: automated solo launch smoke test with UE4SS off; restores afterwards. `backpack-solo.ps1`: owner-run backpack test wrapper (save backup, pak install/undo and save restore around `install-paks.ps1`; never launches the game).
 - `scripts/lib/` - `owner-run.ps1`: vendored logging and OK/FAILED plumbing the build and test scripts dot-source.
 - `tools/pak/` - `patch-qol.js` (declarative patch table, patcher, verifier), `transplant-bp.js` (patch table + in-place edits of the stock player BP, death pack and backpack UI chunks; its `ASSETS` table is the second patch table), `qol-values.json` (the hauling, radius, stack and backpack-slot numbers), `transplant-crosshair.js` + `crosshair-art.js` + `dxt.js` (the optional crosshair pak: in-place chunk edits, generated artwork, DXT5 mip locator).
-- `tools/pak/doorpost/` - `doorpost.js`: the DoorPost prototype's stock baseline asserts, JSON edits (post BP, post LD, post mesh, 4 table rows) and read-back asserts incl. the Zen import-map diff.
+- `tools/pak/doorpost/` - `doorpost.js`: the DoorPost prototype's stock baseline asserts, JSON edits (post BP, post LD, post mesh, 4 table rows) and read-back asserts incl. the Zen import-map diff; `text-icon.js`: the two string-table entries and the icon package (clone, mips, asserts); `icon-art.js`: the icon pixels, DXT5 encoder and preview PNG; `jsonutil.js`: shared assert/lookup helpers.
 
 Ignored local data: `dist/`, `.tmp/` (build work dir, logs), `tools/bin/`, extracted assets, `.docket/`.
 
@@ -28,6 +28,7 @@ Ignored local data: `dist/`, `.tmp/` (build work dir, logs), `tools/bin/`, extra
 | `transplant-bp.js` | builds `zzGroundedQoL_BP_P` from 11 stock zen chunks (player BP, 6 death packs, 4 UI: `UI_InventoryInterface`, `UI_InventoryGridSection_Backpack`, `UI_Container_BackpackSide`, `UI_ContainerInterface`) with same-size edits (table inside) |
 | `build-doorpost.ps1` | extract, `doorpost.js` patch, to-zen, retoc verify, read-back asserts, then publishes `zzDoorPost_P` + hashes |
 | `doorpost.js` | DoorPost edit spec and its asserts (stock baseline, read-back JSON, Zen import maps) |
+| `text-icon.js`, `icon-art.js`, `jsonutil.js` | DoorPost name entries (ids 90001/90002), icon package and pixels, shared helpers |
 | `build-crosshair.ps1` | prerequisite checks, then runs `transplant-crosshair.js` into `dist/` |
 | `transplant-crosshair.js` | builds `zzGroundedQoL_Crosshair_P` from three stock chunks (`crosshair-art.js` makes the pixels) |
 | `install-paks.ps1` | copies or removes the six pak files, verifies SHA256, refuses on a build mismatch |
@@ -77,6 +78,9 @@ tools/
     dxt.js
     doorpost/
       doorpost.js
+      icon-art.js
+      jsonutil.js
+      text-icon.js
     patch-qol.js
     qol-values.json
     transplant-bp.js

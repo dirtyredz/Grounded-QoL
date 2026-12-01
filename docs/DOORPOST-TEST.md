@@ -1,8 +1,8 @@
 # DOORPOST-TEST - owner's solo test of the zzDoorPost_P prototype
 
 What it is: one jamb (weed stem only, no rope) of the grass Door Frame as its own buildable, on the stock pillar
-shape (`SHAPE_Pillar`, Cell slot), with the jamb's axis on the actor origin. Tab icon = the stem pillar's, name for now "Stem Pillar"
-(a tile under Structure > Passages; "Wooden Post" is a follow-up), cost 1 Weed Stem, no unlock needed.
+shape (`SHAPE_Pillar`, Cell slot), with the jamb's axis on the actor origin. Tab icon = its own plain stem-pole icon, name "Wooden Post"
+(a tile under Structure > Passages), cost 1 Weed Stem, no unlock needed.
 Plan: `docs/plans/door-post.md` in the workspace repo. Built by `scripts/pak/build-doorpost.ps1`.
 
 ## Before (game closed)
@@ -20,7 +20,7 @@ Plan: `docs/plans/door-post.md` in the workspace repo. Built by `scripts/pak/bui
 | # | Check | Pass when |
 |---|---|---|
 | 1 | Launch, reach the menu, load the copy | no crash or hang |
-| 2 | Structure > Passages: the post tile (stem pillar icon, name "Stem Pillar", cost 1 Weed Stem) | ghost shows ONE plain stem jamb, no rope ring, no lintel, no second jamb |
+| 2 | Structure > Passages: the post tile (own pole icon, name "Wooden Post" with a description line, cost 1 Weed Stem; the ghost label reads WOODEN POST) | ghost shows ONE plain stem jamb, no rope ring, no lintel, no second jamb |
 | 3 | Corner snap on a foundation and on a floor: all 4 corners of one tile, then a neighbouring tile | the ghost jumps to the grid corner by itself (no free placement, no nudging) |
 | 4 | Rotate (each quarter turn) at one corner | the post stays on the same corner, it does not orbit |
 | 5 | Place it and finish building it | the built post sits exactly where the ghost was and stays a post (not a Door Frame) |

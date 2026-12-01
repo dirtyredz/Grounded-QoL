@@ -2,20 +2,25 @@
 // Builds from STOCK UAssetGUI JSON only (UE 4.27). Plan: <workspace>/docs/plans/door-post.md (Chosen scope).
 //   node doorpost.js assets                         stock assets to extract (Maine/Content-relative), one per line
 //   node doorpost.js outputs                        packages written: <JsonLeaf>|<content path>, one per line
-//   node doorpost.js patch <stockJson> <outJson>    baseline asserts on stock, then write the 7 patched JSON files
-//   node doorpost.js verify <stockJson> <readbackJson> --retoc <exe> --stock-utoc <utoc> --built-utoc <utoc> --work <dir>
-//                                                   read-back asserts on the built container (JSON, Zen import maps, Zen arcs)
+//   node doorpost.js patch <stockJson> <outJson>    baseline asserts on stock, then write the 10 patched JSON files + the icon .ubulk
+//   node doorpost.js verify <stockJson> <readbackJson> --retoc <exe> --stock-utoc <utoc> --built-utoc <utoc> --work <dir> [--preview <png>]
+//                                                   read-back asserts on the built container (JSON, text, icon, Zen import maps, Zen arcs)
 //   node doorpost.js fix-arcs --retoc <exe> --stock-utoc <utoc> --built-utoc <utoc> --work <dir>
 //                                                   after to-zen: reset external From=-1 arcs to stock, re-pack the container in place
 // Every check throws; the process ends "ERROR ..." with exit 2 on the first failure.
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
+const { assert, clone, same, one, prop, field, exportNamed, ensureName, renameName, PASS } = require('./jsonutil');
+const ti = require('./text-icon');
+const iconArt = require('./icon-art');
 
 const ROW = 'DoorPostGrass';
 const BB = 'Blueprints/Items/Buildings/BaseBuilding/';
 const LD = 'LiteData/Blueprints/Items/Buildings/BaseBuilding/';
 const DOORS = 'Art/Items/Buildings/TS_EXT/EXT_Doors/';
+const TEXT = 'Exported/BaseGame/Localized/';
+const ICONS = 'Blueprints/Items/Icons/';
 const STOCK = {
   frameBp: BB + 'BP_Door_Frame_A',
   pillarBp: BB + 'BP_Pillar_Log',
@@ -25,6 +30,10 @@ const STOCK = {
   allBuildings: 'Blueprints/Items/Table_AllBuildings',
   recipes: 'Blueprints/Items/BuildingRecipesTables/Table_BuildingRecipes_FortBuilding',
   allRecipes: 'Blueprints/Items/Table_BuildingRecipes',
+  textEnus: TEXT + 'enus/Text/Text_enus',
+  textEn: TEXT + 'en/Text/Text_en',
+  iconPillar: ICONS + 'ICO_TS_EXT_Pillar_Log_A', // clone base of the post icon
+  iconDoor: ICONS + 'ICO_TS_EXT_2m_Wll_Door_A_Frame', // pixel source: its right jamb
 };
 const OUT = {
   postBp: BB + 'BP_Door_Post_A',
@@ -34,6 +43,9 @@ const OUT = {
   allBuildings: STOCK.allBuildings,
   recipes: STOCK.recipes,
   allRecipes: STOCK.allRecipes,
+  textEnus: STOCK.textEnus, // our two string-table entries (English; Text_en as insurance for the fallback layer)
+  textEn: STOCK.textEn,
+  postIcon: ICONS + 'ICO_TS_EXT_Door_Post_A',
 };
 const SHAPE = { from: BB + 'SHAPE_Wall', to: BB + 'SHAPE_Pillar' };
 const game = (p) => '/Game/' + p;
@@ -47,10 +59,9 @@ const LODS = 6;
 const SECTIONS = 5;
 // The building row copies the stock pillar's placement configuration (Cell slot, alternate None, Encouraged, vertical zoop).
 const PILLAR_ROW = 'PillarLog';
-// Name, description and icon are the stock stem pillar's ("Stem Pillar", string ids 292/293): no new string table entry.
-const PILLAR_ROW_FIELDS = ['LocalizedDisplayName', 'LocalizedDescription', 'Icon'];
-const PILLAR_ICON = '/Game/Blueprints/Items/Icons/ICO_TS_EXT_Pillar_Log_A.ICO_TS_EXT_Pillar_Log_A';
-const PILLAR_STRING_IDS = { LocalizedDisplayName: 292, LocalizedDescription: 293 };
+// Name and description are our own string-table entries (ids 90001/90002 of table 22 = game/buildings), the icon our own package.
+const STRING_IDS = { LocalizedDisplayName: ti.NAME_ID, LocalizedDescription: ti.DESC_ID };
+const POST_ICON = objPath(OUT.postIcon);
 const PLACEMENT_FIELDS = ['SlotType', 'bUseAlternateSlotType', 'AlternateSlotType', 'EmbedMode', 'PlacementOriginOffset', 'AttachedPlacementOffset'];
 const GRID_FIELDS = ['bOverrideZoopAxes', 'bPermitZoopX', 'bPermitZoopY', 'bPermitZoopZ', 'bZoopAlternateRotationZ'];
 // Import ids retoc to-zen appends even when the UNMODIFIED stock asset is converted (feasibility control runs,
@@ -67,34 +78,7 @@ const BOGUS_IMPORT = 'bb87456e1e092ef9'; // the corrupt "UnknownExport" hash (do
 const NULL_ID = 'ffffffffffffffff';
 
 // ---- generic JSON helpers ----------------------------------------------------------------------------------------
-function assert(ok, msg) {
-  if (!ok) throw new Error(msg);
-}
-const clone = (x) => JSON.parse(JSON.stringify(x));
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const load = (dir, p) => JSON.parse(fs.readFileSync(path.join(dir, leaf(p) + '.json'), 'utf8'));
-const one = (list, pred, what) => {
-  const m = list.filter(pred);
-  assert(m.length === 1, `${what}: ${m.length} matches, expected 1`);
-  return m[0];
-};
-const prop = (data, name, what) => one(data, (p) => p.Name === name, `${what}.${name}`);
-// dotted lookup through struct values: field(row.Value, 'PlacementData.SlotType')
-function field(data, dotted, what) {
-  let cur = { Value: data };
-  for (const part of dotted.split('.')) cur = prop(cur.Value, part, what);
-  return cur;
-}
-const exportNamed = (doc, name) => one(doc.Exports, (e) => e.ObjectName === name, `export ${name}`);
-const ensureName = (doc, s) => {
-  if (!doc.NameMap.includes(s)) doc.NameMap.push(s);
-};
-function renameName(doc, from, to) {
-  const at = doc.NameMap.indexOf(from);
-  assert(at >= 0 && doc.NameMap.indexOf(from, at + 1) < 0, `NameMap: ${from} not present exactly once`);
-  assert(!doc.NameMap.includes(to), `NameMap: ${to} already present`);
-  doc.NameMap[at] = to;
-}
 const countOf = (text, s) => text.split(s).length - 1;
 const tableRows = (doc) => one(doc.Exports, (e) => e.Table, 'data table export').Table.Data;
 const importIndex = (doc, pred, what) => {
@@ -321,11 +305,13 @@ function addBuildingRow(stock) {
   };
   copy('PlacementData', PLACEMENT_FIELDS);
   copy('GridPlacementData', GRID_FIELDS);
-  for (const n of PILLAR_ROW_FIELDS) row.Value[row.Value.indexOf(prop(row.Value, n, ROW))] = clone(prop(pil.Value, n, PILLAR_ROW));
-  for (const [n, id] of Object.entries(PILLAR_STRING_IDS)) assert(field(row.Value, n + '.StringID', ROW).Value === id, `stock ${PILLAR_ROW} ${n} string id is not ${id}`);
-  assert(field(row.Value, 'Icon', ROW).Value.AssetPath.AssetName === PILLAR_ICON, 'stock pillar icon path changed');
+  for (const n of Object.keys(STRING_IDS)) {
+    assert(field(row.Value, n + '.StringTableID', ROW).Value === ti.BUILDINGS_STRING_TABLE_ID, `DoorFrame ${n} is not in string table ${ti.BUILDINGS_STRING_TABLE_ID}`);
+    field(row.Value, n + '.StringID', ROW).Value = STRING_IDS[n];
+  }
+  softPath(field(row.Value, 'Icon', ROW), POST_ICON);
   rows.splice(rows.indexOf(src) + 1, 0, row);
-  for (const s of [ROW, objPath(OUT.postBp, '_C'), game(OUT.postBp), objPath(OUT.postMesh), game(OUT.postMesh)]) ensureName(doc, s);
+  for (const s of [ROW, objPath(OUT.postBp, '_C'), game(OUT.postBp), objPath(OUT.postMesh), game(OUT.postMesh), POST_ICON]) ensureName(doc, s);
   return doc;
 }
 function addRecipeRow(stock) {
@@ -355,13 +341,19 @@ function addRecipeRow(stock) {
   return doc;
 }
 
-// ---- patch: stock JSON -> the 7 package JSON files --------------------------------------------------------------
+// ---- patch: stock JSON -> the 10 package JSON files --------------------------------------------------------------
 function build(stockDir) {
   const s = Object.fromEntries(Object.entries(STOCK).map(([k, p]) => [k, load(stockDir, p)]));
+  s.iconDoorBulk = fs.readFileSync(path.join(stockDir, leaf(STOCK.iconDoor) + '.ubulk'));
   const axis = postAxis(s.frameMesh);
+  const icon = ti.makeIcon(s.iconPillar, leaf(STOCK.iconPillar), leaf(OUT.postIcon), s.iconDoorBulk);
   return {
     axis,
+    iconBulk: icon.bulk,
     docs: {
+      textEnus: ti.makeText(s.textEnus),
+      textEn: ti.makeText(s.textEn),
+      postIcon: icon.doc,
       postMesh: makeMesh(s.frameMesh),
       postLd: makeLd(s.frameLd),
       postBp: makeBp(s.frameBp, s.pillarBp, axis),
@@ -374,17 +366,17 @@ function build(stockDir) {
   };
 }
 function patch(stockDir, outDir) {
-  const { axis, docs } = build(stockDir);
+  const { axis, docs, iconBulk } = build(stockDir);
   fs.mkdirSync(outDir, { recursive: true });
   for (const [k, doc] of Object.entries(docs)) {
     fs.writeFileSync(path.join(outDir, leaf(OUT[k]) + '.json'), JSON.stringify(doc));
     console.log(`patched ${OUT[k]}`);
   }
+  fs.writeFileSync(path.join(outDir, leaf(OUT.postIcon) + '.ubulk'), iconBulk);
   console.log(`post axis (kept jamb hull XY midpoint): ${axis.map((x) => x.toFixed(3)).join(', ')} -> Building.RelativeLocation ${(-axis[0]).toFixed(3)}, ${(-axis[1]).toFixed(3)}`);
 }
 
 // ---- verify: read-back of the built container ------------------------------------------------------------------
-const PASS = (m) => console.log('PASS ' + m);
 const near = (a, b) => Math.abs(a - b) < 1e-3;
 
 function verifyMesh(stock, back) {
@@ -491,11 +483,11 @@ function verifyTable(key, stock, expected, back) {
     const want = { SlotType: 'EBuildingSlotType::Cell', bUseAlternateSlotType: true, AlternateSlotType: 'EBuildingSlotType::None', EmbedMode: 'EBuildingGroundEmbedMode::Encouraged' };
     for (const [k, v] of Object.entries(want)) assert(field(row, 'PlacementData.' + k, ROW).Value === v, `row PlacementData.${k}`);
     assert(field(row, 'GridPlacementData.bPermitZoopZ', ROW).Value === true && field(row, 'GridPlacementData.bOverrideZoopAxes', ROW).Value === true, 'row zoop');
-    const pil = s.find((r) => r.Name === PILLAR_ROW).Value;
-    for (const n of PILLAR_ROW_FIELDS) assert(same(field(row, n, ROW), field(pil, n, PILLAR_ROW)), `row ${n} is not the stock ${PILLAR_ROW}'s`);
-    for (const [n, id] of Object.entries(PILLAR_STRING_IDS)) assert(field(row, n + '.StringID', ROW).Value === id, `row ${n} string id`);
-    assert(field(row, 'Icon', ROW).Value.AssetPath.AssetName === PILLAR_ICON, 'row icon is not ICO_TS_EXT_Pillar_Log_A');
-    PASS(`${leaf(OUT[key])}: ${s.length} stock rows unchanged + ${ROW} (actor BP_Door_Post_A_C, Cell slot, alternate None, Encouraged, vertical zoop, name "Stem Pillar" (string 292/293), pillar icon)`);
+    for (const [n, id] of Object.entries(STRING_IDS)) {
+      assert(field(row, n + '.StringID', ROW).Value === id && field(row, n + '.StringTableID', ROW).Value === ti.BUILDINGS_STRING_TABLE_ID, `row ${n} string id`);
+    }
+    assert(field(row, 'Icon', ROW).Value.AssetPath.AssetName === POST_ICON, 'row icon is not ICO_TS_EXT_Door_Post_A');
+    PASS(`${leaf(OUT[key])}: ${s.length} stock rows unchanged + ${ROW} (actor BP_Door_Post_A_C, Cell slot, alternate None, Encouraged, vertical zoop, name "Wooden Post" (string 90001/90002 of table 22), icon ICO_TS_EXT_Door_Post_A)`);
   } else {
     assert(field(row, 'Building.RowName', ROW).Value === ROW, 'recipe Building.RowName');
     assert(field(row, 'Visibility', ROW).Value === 'ERecipeVisibility::Visible', 'recipe visibility');
@@ -504,6 +496,17 @@ function verifyTable(key, stock, expected, back) {
     const req = field(row, 'Requirements', ROW).Value;
     assert(req.length === 1 && field(req[0].Value, 'Item.RowName', 'req').Value === 'Log' && prop(req[0].Value, 'ItemCount', 'req').Value === 1, 'recipe cost is not 1 Log (weed stem)');
     PASS(`${leaf(OUT[key])}: ${s.length} stock rows unchanged + ${ROW} (builds ${ROW}, Visible, no meta-building, Passages, 1 Log = weed stem, no rope)`);
+  }
+}
+
+function verifyIcon(o, stock, docs, backDir) {
+  const name = leaf(OUT.postIcon);
+  const chunk = bulkChunk(o.retoc, o.builtUtoc, OUT.postIcon, path.join(o.work, 'icon_bulk.bin'));
+  ti.verifyIcon(stock.iconPillar, docs.postIcon, load(backDir, OUT.postIcon), o.iconBulk, chunk, name);
+  if (o.preview) {
+    fs.mkdirSync(path.dirname(o.preview), { recursive: true });
+    fs.writeFileSync(o.preview, iconArt.previewPng(chunk));
+    console.log(`icon preview: ${o.preview}`);
   }
 }
 
@@ -537,6 +540,13 @@ function chunkIds(retoc, utoc) {
     if (m) ids[m[2]] = m[1];
   }
   return ids;
+}
+function bulkChunk(retoc, utoc, rel, dest) {
+  const re = /\s([0-9a-f]{24})\s+BulkData\s+\.\.\/\.\.\/\.\.\/Maine\/Content\/(.+)\.ubulk\s*$/;
+  const id = retocRun(retoc, ['list', '--path', utoc]).split(/\r?\n/).map((l) => l.match(re)).find((m) => m && m[2] === rel);
+  assert(id, `no BulkData chunk for ${rel}`);
+  retocRun(retoc, ['get', utoc, id[1], dest]);
+  return fs.readFileSync(dest);
 }
 function verifyZen(o) {
   fs.mkdirSync(o.work, { recursive: true });
@@ -580,13 +590,21 @@ function verifyZen(o) {
   check(leaf(OUT.postBp), bBp.imports, [...sBp.imports.map((x) => swap[x] || x), exportId(bLd, 'TeamComponent'), ...BP_SOCKET_IMPORTS.map((n) => exportId(bMesh, n))]);
   const sIds = new Set(sBp.exports.map((e) => e.id).filter((x) => x !== NULL_ID));
   assert(bBp.exports.every((e) => e.id === NULL_ID || !sIds.has(e.id)), 'BP exports reuse stock BP_Door_Frame_A object ids');
+  for (const [k, from] of [['textEnus', 'textEnus'], ['textEn', 'textEn'], ['postIcon', 'iconPillar']]) {
+    const s = stock(STOCK[from]).imports;
+    check(leaf(OUT[k]), built(OUT[k]).imports, s);
+    PASS(`zen ${leaf(OUT[k])}: import map identical to stock ${leaf(STOCK[from])} (${s.length}), no package arcs checked in verifyArcs`);
+  }
+  const iconBulk = bulkChunk(o.retoc, o.builtUtoc, OUT.postIcon, path.join(o.work, 'built_icon.ubulk'));
+  assert(iconBulk.equals(o.iconBulk), 'icon BulkData chunk differs from the authored mip 0');
+  PASS(`zen ${leaf(OUT.postIcon)}: BulkData chunk ${iconBulk.length} B equals the authored mip 0`);
   PASS(`zen ${leaf(OUT.postBp)}: stock imports (${sBp.imports.length}) with frame mesh -> post mesh, frame LD -> post LD and SHAPE_Wall -> SHAPE_Pillar, + post LD TeamComponent + post mesh ${BP_SOCKET_IMPORTS}; object ids all new`);
 }
 
 // ---- Zen graph data: external arcs must match stock ---------------------------------------------------------------
 // retoc to-zen rewrites every external arc From from the stock 0 to -1 (wait for the whole package), which makes a
 // load-order cycle Table_AllItems.b1 <-> Table_BuildingRecipes.b0 (docs/GOTCHAS.md). fixArcs puts stock's From back.
-const STOCK_OF = { postBp: 'frameBp', postMesh: 'frameMesh', postLd: 'frameLd', buildings: 'buildings', allBuildings: 'allBuildings', recipes: 'recipes', allRecipes: 'allRecipes' };
+const STOCK_OF = { textEnus: 'textEnus', textEn: 'textEn', postIcon: 'iconPillar', postBp: 'frameBp', postMesh: 'frameMesh', postLd: 'frameLd', buildings: 'buildings', allBuildings: 'allBuildings', recipes: 'recipes', allRecipes: 'allRecipes' };
 const le = (h) => h.match(/../g).reverse().join('');
 function zenArcs(b) { // imported-package arcs of the graph data: [{ id (u64 as read LE), pos (of From), from, to }]
   const u32 = (o) => b.readUInt32LE(o);
@@ -649,6 +667,7 @@ function fixArcs(o) {
   fs.rmSync(tmp, { recursive: true, force: true });
   PASS(`arcs: ${fixed} external From=-1 arcs reset to stock in ${ctx.pkgs.length} chunks, container re-packed`);
 }
+const NO_ARC_KEYS = ['textEnus', 'textEn', 'postIcon']; // data/texture packages that import only script objects
 function verifyArcs(o) {
   const tmp = path.join(o.work, 'verifyarcs');
   fs.mkdirSync(tmp, { recursive: true });
@@ -657,7 +676,9 @@ function verifyArcs(o) {
   for (const p of ctx.pkgs) {
     const f = path.join(tmp, 'built_' + p.key + '.bin');
     retocRun(o.retoc, ['get', o.builtUtoc, p.chunk, f]);
-    for (const a of zenArcs(fs.readFileSync(f))) {
+    const arcs = zenArcs(fs.readFileSync(f));
+    if (NO_ARC_KEYS.includes(p.key)) assert(arcs.length === 0, `${p.key}: ${arcs.length} imported-package arcs, expected none`);
+    for (const a of arcs) {
       if (ctx.own.has(a.id)) continue;
       assert(a.from !== -1, `${p.key}: From=-1 arc to stock package ${a.id}`);
       assert(a.from === wantFrom(p.stockFrom, a.id), `${p.key}: arc to ${a.id} From=${a.from}, stock ${[...(p.stockFrom[a.id] || [])]}`);
@@ -665,15 +686,18 @@ function verifyArcs(o) {
     }
   }
   fs.rmSync(tmp, { recursive: true, force: true });
-  PASS(`zen arcs: ${n} external arcs to stock packages, none From=-1, all equal stock`);
+  PASS(`zen arcs: ${n} external arcs to stock packages, none From=-1, all equal stock; text and icon packages have no imported-package arcs`);
 }
 
 function verify(stockDir, backDir, o) {
-  const { axis, docs, stock } = build(stockDir);
+  const { axis, docs, stock, iconBulk } = build(stockDir);
+  o.iconBulk = iconBulk;
   verifyMesh(stock.frameMesh, load(backDir, OUT.postMesh));
   verifyLd(stock.frameLd, docs.postLd, load(backDir, OUT.postLd));
   verifyBp(stock, docs.postBp, load(backDir, OUT.postBp), axis);
   for (const k of ['buildings', 'allBuildings', 'recipes', 'allRecipes']) verifyTable(k, stock[k], docs[k], load(backDir, OUT[k]));
+  for (const k of ['textEnus', 'textEn']) ti.verifyText(leaf(OUT[k]), stock[k], docs[k], load(backDir, OUT[k]));
+  verifyIcon(o, stock, docs, backDir);
   verifyZen(o);
   verifyArcs(o);
   console.log('ALL READ-BACK ASSERTS PASSED');
@@ -692,7 +716,7 @@ try {
   else if (cmd === 'outputs') console.log(Object.values(OUT).map((p) => leaf(p) + '|' + p).join('\n'));
   else if (cmd === 'patch' && a1 && a2) patch(a1, a2);
   else if (cmd === 'fix-arcs') fixArcs({ retoc: opt('retoc'), stockUtoc: opt('stock-utoc'), builtUtoc: opt('built-utoc'), work: opt('work') });
-  else if (cmd === 'verify' && a1 && a2) verify(a1, a2, { retoc: opt('retoc'), stockUtoc: opt('stock-utoc'), builtUtoc: opt('built-utoc'), work: opt('work') });
+  else if (cmd === 'verify' && a1 && a2) verify(a1, a2, { retoc: opt('retoc'), stockUtoc: opt('stock-utoc'), builtUtoc: opt('built-utoc'), work: opt('work'), preview: argv.includes('--preview') ? opt('preview') : null });
   else throw new Error('usage: doorpost.js assets | outputs | patch <stockJson> <outJson> | verify <stockJson> <readbackJson> --retoc --stock-utoc --built-utoc --work');
 } catch (e) {
   console.error('ERROR ' + e.message);
