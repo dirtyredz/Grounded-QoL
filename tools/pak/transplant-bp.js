@@ -58,6 +58,11 @@ const ASSETS = [
     tag('CanvasPanelSlot_4', 'Bottom', 'Float', 372.8666687011719, 372.8666687011719 + shift), // Darkener
     tag('CanvasPanelSlot_5', 'Bottom', 'Float', 373, 373 + shift), // Background
   ] },
+  // chest screen: both description blocks sit under the backpack panel (point anchor, top-left alignment: Top is the edge)
+  { path: 'UI/Container/UI_ContainerInterface', id: '3c31abdd0e09f75d', edits: [
+    tag('CanvasPanelSlot_0', 'Top', 'Float', 52.2099609375, 52.2099609375 + shift), // UI_ItemDescriptionBox
+    tag('CanvasPanelSlot_17', 'Top', 'Float', 56, 56 + shift), // ItemDescription
+  ] },
 ];
 
 // ---- zen chunk mechanics ---------------------------------------------------------------------------------------
