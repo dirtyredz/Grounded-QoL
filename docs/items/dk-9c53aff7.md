@@ -2,7 +2,7 @@
 id: dk-9c53aff7
 type: idea
 created: 2026-12-01
-status: todo
+status: dropped
 since: 2026-12-01
 area: doorpost
 priority: P3

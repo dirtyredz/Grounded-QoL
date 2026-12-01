@@ -104,4 +104,4 @@ function verifyIcon(stock, intended, back, authoredMip0, bulkChunk, name) {
   PASS(`icon ${name}: PF_DXT5 128x128, 8 mips (${MIP_SIZES.join('/')} B), inline mips 1-7 equal the authored data, BulkData chunk (${bulkChunk.length} B) equals authored mip 0, texture properties equal the stock icon's`);
 }
 
-module.exports = { NAME_ID, DESC_ID, NAME_TEXT, BUILDINGS_STRING_TABLE_ID, makeText, verifyText, makeIcon, verifyIcon };
+module.exports = { NAME_ID, DESC_ID, BUILDINGS_STRING_TABLE_ID, makeText, verifyText, makeIcon, verifyIcon };

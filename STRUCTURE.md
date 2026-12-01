@@ -59,7 +59,7 @@ docs/
   TESTING.md
   TOOLS.md
   items/
-    dk-*.md   (21 Docket items, via dk only)
+    dk-*.md   (24 Docket items, via dk only)
 scripts/
   install/
     install-paks.ps1
