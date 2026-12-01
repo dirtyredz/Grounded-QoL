@@ -3,12 +3,12 @@
   Builds the zzDoorPost_P prototype trio (one door-frame jamb as its own buildable in a pillar slot) from stock assets.
 
 .DESCRIPTION
-  retoc to-legacy (8 stock assets) -> UAssetGUI tojson -> tools/pak/doorpost/doorpost.js patch (stock baseline asserts,
-  BP_Door_Post_A + LD_Door_Post_A + TS_EXT_Door_Grass_A_Post + 4 tables) -> UAssetGUI fromjson -> retoc to-zen -> doorpost.js fix-arcs (stock arc From values, re-pack) -> retoc verify ->
-  read-back (to-legacy + tojson of the built container) -> doorpost.js verify (JSON, Zen import-map and Zen arc asserts).
+  retoc to-legacy (12 stock assets) -> UAssetGUI tojson -> tools/pak/doorpost/doorpost.js patch (stock baseline asserts,
+  BP_Door_Post_A + LD_Door_Post_A + TS_EXT_Door_Grass_A_Post + 4 tables + Text_enus/Text_en string ids 90001/90002 "Wooden Post" + the ICO_TS_EXT_Door_Post_A icon and its .ubulk) -> UAssetGUI fromjson -> retoc to-zen -> doorpost.js fix-arcs (stock arc From values, re-pack) -> retoc verify ->
+  read-back (to-legacy + tojson of the built container) -> doorpost.js verify (JSON, text, icon, Zen import-map and Zen arc asserts).
   Only after every check passes is the trio copied to <repo>\dist with zzDoorPost_P.build.txt (Steam build id, tool
   versions, git revision, SHA256 of the stock index and of the trio). Work dir: <repo>\.tmp\doorpost-build.
-  Also lists every other installed or built container that overrides one of the seven packages (e.g. FreeSlope).
+  Also lists every other installed or built container that overrides one of the ten packages (e.g. FreeSlope).
   Never installs anything and never launches the game. Runs at BelowNormal priority.
   Runs from any directory; ends "OK (exit 0) log: ..." or "FAILED (exit N) log: ...".
   Exit codes: 0 done (or dry run completed), 1 prerequisite missing, 2 a build or verify step failed.
@@ -71,11 +71,11 @@ $overrides = @(Get-ChildItem -LiteralPath $paks -Filter '*.utoc' | Where-Object 
 if ($overrides.Count) { Complete-OwnerRun 1 "Stock Paks holds override paks ($($overrides -join ', ')): build with -GameDir pointing at a stock-only copy (docs/GOTCHAS.md)." }
 
 $outputs = @(& $node $tool outputs)
-if ($LASTEXITCODE -ne 0 -or $outputs.Count -ne 7) { Complete-OwnerRun 1 'doorpost.js outputs failed.' }
+if ($LASTEXITCODE -ne 0 -or $outputs.Count -ne 10) { Complete-OwnerRun 1 'doorpost.js outputs failed.' }
 $assets = @(& $node $tool assets)
-if ($LASTEXITCODE -ne 0 -or $assets.Count -ne 8) { Complete-OwnerRun 1 'doorpost.js assets failed.' }
+if ($LASTEXITCODE -ne 0 -or $assets.Count -ne 12) { Complete-OwnerRun 1 'doorpost.js assets failed.' }
 
-# S1 inventory: other containers (installed, or built in dist) that write one of our seven packages
+# S1 inventory: other containers (installed, or built in dist) that write one of our ten packages
 $ourPaths = $outputs | ForEach-Object { '/Maine/Content/' + ($_ -split '\|')[1] + '.uasset' }
 $candidates = @()
 $instPaks = Join-Path $InstalledGameDir 'Maine\Content\Paks'
@@ -110,6 +110,8 @@ function Dump-Json([string]$LegacyRoot, [string]$JsonDir, [string[]]$Rel) {
     $ua = Join-Path $LegacyRoot ("Maine\Content\" + ($a -replace '/', '\') + '.uasset')
     if (-not (Test-Path -LiteralPath $ua)) { Complete-OwnerRun 2 "Not extracted: $ua" }
     Step "tojson $name" (Invoke-Uag @('tojson', $ua, (Join-Path $JsonDir "$name.json"), 'VER_UE4_27'))
+    $ub = $ua -replace '\.uasset$', '.ubulk'   # a texture's mip 0 (icon pixels) lives beside its .uasset
+    if (Test-Path -LiteralPath $ub) { Copy-Item -LiteralPath $ub -Destination $JsonDir -Force }
   }
 }
 
@@ -134,6 +136,8 @@ foreach ($o in $outputs) {
   New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
   Step "fromjson $leaf" (Invoke-Uag @('fromjson', (Join-Path $patched "$leaf.json"), $dest))
   if (-not (Test-Path -LiteralPath ($dest -replace '\.uasset$', '.uexp'))) { Complete-OwnerRun 2 "fromjson produced no .uexp for $leaf" }
+  $bulk = Join-Path $patched "$leaf.ubulk"
+  if (Test-Path -LiteralPath $bulk) { Copy-Item -LiteralPath $bulk -Destination ($dest -replace '\.uasset$', '.ubulk') -Force }
 }
 $utoc = Join-Path $zen "$PakName.utoc"
 Step 'to-zen' (Invoke-Native $retoc @('to-zen', '--version', 'UE4_27', $pack, $utoc) $work)
@@ -149,7 +153,7 @@ foreach ($ext in 'pak', 'ucas', 'utoc') { Copy-Item -LiteralPath (Join-Path $zen
 foreach ($ext in 'ucas', 'utoc') { Copy-Item -LiteralPath (Join-Path $paks "global.$ext") $rbIn }
 Step 'read-back to-legacy' (Invoke-Native $retoc @('to-legacy', '--version', 'UE4_27', '--no-shaders', '--no-script-objects', $rbIn, $rbLegacy) $work)
 Dump-Json $rbLegacy $rbJson $outRel
-$rc = Invoke-Native $node @($tool, 'verify', $stockJson, $rbJson, '--retoc', $retoc, '--stock-utoc', $stockUtoc, '--built-utoc', $utoc, '--work', (Join-Path $work 'chunks')) $work
+$rc = Invoke-Native $node @($tool, 'verify', $stockJson, $rbJson, '--retoc', $retoc, '--stock-utoc', $stockUtoc, '--built-utoc', $utoc, '--work', (Join-Path $work 'chunks'), '--preview', (Join-Path $work 'icon-preview.png')) $work
 if ($rc -ne 0) { Complete-OwnerRun 2 'Read-back verification failed (see ERROR above); outputs kept in the work dir, dist untouched.' }
 
 New-Item -ItemType Directory -Force $distDir | Out-Null
