@@ -52,6 +52,10 @@ const ASSETS = [
     tag('CanvasPanelSlot_13', 'Top', 'Float', 268, 268 + shift), // Hotpouch
   ] },
   { path: 'UI/UI_InventoryGridSection_Backpack', id: '9e45bc2e3edf0236', edits: [tag('PlayerInventoryGrid', 'MaxRows', 'Int', 4, rows)] },
+  // station screens embedding the shared backpack section: Equipment/Hauling sits under it at a fixed Padding.Top (412 = 4 rows)
+  { path: 'UI/UI_ItemEnhancementInterface', id: '26c95a1eaee958be', edits: [tag('OverlaySlot_11', 'Top', 'Float', 412, 412 + shift)] },
+  { path: 'UI/UI_ItemDuplicator', id: 'f0d026d611a5cad5', edits: [tag('OverlaySlot_17', 'Top', 'Float', 412, 412 + shift)] },
+  { path: 'UI/ResourceAnalyzer/UI_ResourceAnalyzer', id: 'c5c2ce53bc9f879a', edits: [tag('OverlaySlot_17', 'Top', 'Float', 412, 412 + shift)] },
   // chest/shared backpack panel: top-left anchored, so Bottom is the height of the scroll box and its two backdrops
   { path: 'UI/Container/UI_Container_BackpackSide', id: '9776fd889ac44a7c', edits: [
     tag('CanvasPanelSlot_3', 'Bottom', 'Float', 375, 375 + shift), // ScrollBox

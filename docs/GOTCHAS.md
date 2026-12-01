@@ -19,6 +19,7 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
 | Main screen 5 rows | `UI/UI_InventoryInterface` | ubergraph `PopulateItemGrid(IntConst 4, IntConst 10)`; `CanvasPanelSlot_3` Top (centre, alignment 0.5: +45/row) and Bottom (height, +90/row); `CanvasPanelSlot_14` (description) and `_13` (hotpouch) Top +90/row | 4 rows; -232/360, -48, 268 |
 | Chest/shared backpack panel 5 rows | `UI/Container/UI_Container_BackpackSide` | `CanvasPanelSlot_3` (ScrollBox), `_4` (Darkener), `_5` (Background) Bottom (height, top-left anchor) +90/row, so the scroll box shows every row; `UI/Container/UI_ContainerInterface` `CanvasPanelSlot_0`/`_17` (description blocks) Top +90/row | 375, 372.87, 373; 52.21, 56 |
 | Shared backpack section 5 rows | `UI/UI_InventoryGridSection_Backpack` | `PlayerInventoryGrid.MaxRows` (Int) | 4 |
+| Station screens 5 rows (Smithing, Item Duplicator, Resource Analyzer) | `UI/UI_ItemEnhancementInterface` `OverlaySlot_11`; `UI/UI_ItemDuplicator` `OverlaySlot_17`; `UI/ResourceAnalyzer/UI_ResourceAnalyzer` `OverlaySlot_17` | Padding.Top (Float) of the Equipment/Hauling section under the shared backpack section, +90/row so it clears row 5 | 412 |
 | Stack sizes x4 | `Blueprints/Global/GlobalItemData` | `StackSizes` (tag -> int map) | Default 10, Ammo 30, Single 1, Food 5, Resource 10, LargeResource 5, UpgradeStones 99 |
 
 - **Hauling is edited only in the BP.** -> The six `LD_SurvivalPlayerCharacter*` LiteData files also carry
