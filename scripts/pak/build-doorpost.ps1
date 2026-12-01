@@ -3,12 +3,12 @@
   Builds the zzDoorPost_P prototype trio (one door-frame jamb as its own buildable in a pillar slot) from stock assets.
 
 .DESCRIPTION
-  retoc to-legacy (7 stock assets) -> UAssetGUI tojson -> tools/pak/doorpost/doorpost.js patch (stock baseline asserts,
-  BP_Door_Post_A + TS_EXT_Door_Grass_A_Post + 4 tables) -> UAssetGUI fromjson -> retoc to-zen -> doorpost.js fix-arcs (stock arc From values, re-pack) -> retoc verify ->
+  retoc to-legacy (8 stock assets) -> UAssetGUI tojson -> tools/pak/doorpost/doorpost.js patch (stock baseline asserts,
+  BP_Door_Post_A + LD_Door_Post_A + TS_EXT_Door_Grass_A_Post + 4 tables) -> UAssetGUI fromjson -> retoc to-zen -> doorpost.js fix-arcs (stock arc From values, re-pack) -> retoc verify ->
   read-back (to-legacy + tojson of the built container) -> doorpost.js verify (JSON, Zen import-map and Zen arc asserts).
   Only after every check passes is the trio copied to <repo>\dist with zzDoorPost_P.build.txt (Steam build id, tool
   versions, git revision, SHA256 of the stock index and of the trio). Work dir: <repo>\.tmp\doorpost-build.
-  Also lists every other installed or built container that overrides one of the six packages (e.g. FreeSlope).
+  Also lists every other installed or built container that overrides one of the seven packages (e.g. FreeSlope).
   Never installs anything and never launches the game. Runs at BelowNormal priority.
   Runs from any directory; ends "OK (exit 0) log: ..." or "FAILED (exit N) log: ...".
   Exit codes: 0 done (or dry run completed), 1 prerequisite missing, 2 a build or verify step failed.
@@ -71,11 +71,11 @@ $overrides = @(Get-ChildItem -LiteralPath $paks -Filter '*.utoc' | Where-Object 
 if ($overrides.Count) { Complete-OwnerRun 1 "Stock Paks holds override paks ($($overrides -join ', ')): build with -GameDir pointing at a stock-only copy (docs/GOTCHAS.md)." }
 
 $outputs = @(& $node $tool outputs)
-if ($LASTEXITCODE -ne 0 -or $outputs.Count -ne 6) { Complete-OwnerRun 1 'doorpost.js outputs failed.' }
+if ($LASTEXITCODE -ne 0 -or $outputs.Count -ne 7) { Complete-OwnerRun 1 'doorpost.js outputs failed.' }
 $assets = @(& $node $tool assets)
-if ($LASTEXITCODE -ne 0 -or $assets.Count -ne 7) { Complete-OwnerRun 1 'doorpost.js assets failed.' }
+if ($LASTEXITCODE -ne 0 -or $assets.Count -ne 8) { Complete-OwnerRun 1 'doorpost.js assets failed.' }
 
-# S1 inventory: other containers (installed, or built in dist) that write one of our six packages
+# S1 inventory: other containers (installed, or built in dist) that write one of our seven packages
 $ourPaths = $outputs | ForEach-Object { '/Maine/Content/' + ($_ -split '\|')[1] + '.uasset' }
 $candidates = @()
 $instPaks = Join-Path $InstalledGameDir 'Maine\Content\Paks'

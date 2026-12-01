@@ -1,8 +1,8 @@
 # DOORPOST-TEST - owner's solo test of the zzDoorPost_P prototype
 
-What it is: one jamb (weed stem + woven wrap) of the grass Door Frame as its own buildable, on the stock pillar
-shape (`SHAPE_Pillar`, Cell slot), with the jamb's axis on the actor origin. Menu name reuses "Door Frame"
-(a second "Door Frame" tile under Structure > Passages), cost 1 Woven Fiber, no unlock needed.
+What it is: one jamb (weed stem only, no rope) of the grass Door Frame as its own buildable, on the stock pillar
+shape (`SHAPE_Pillar`, Cell slot), with the jamb's axis on the actor origin. Tab icon = the stem pillar's, name for now "Stem Pillar"
+(a tile under Structure > Passages; "Wooden Post" is a follow-up), cost 1 Weed Stem, no unlock needed.
 Plan: `docs/plans/door-post.md` in the workspace repo. Built by `scripts/pak/build-doorpost.ps1`.
 
 ## Before (game closed)
@@ -20,14 +20,14 @@ Plan: `docs/plans/door-post.md` in the workspace repo. Built by `scripts/pak/bui
 | # | Check | Pass when |
 |---|---|---|
 | 1 | Launch, reach the menu, load the copy | no crash or hang |
-| 2 | Structure > Passages: the second "Door Frame" tile | ghost shows ONE stem jamb with its top wrap, no lintel, no second jamb |
+| 2 | Structure > Passages: the post tile (stem pillar icon, name "Stem Pillar", cost 1 Weed Stem) | ghost shows ONE plain stem jamb, no rope ring, no lintel, no second jamb |
 | 3 | Corner snap on a foundation and on a floor: all 4 corners of one tile, then a neighbouring tile | the ghost jumps to the grid corner by itself (no free placement, no nudging) |
 | 4 | Rotate (each quarter turn) at one corner | the post stays on the same corner, it does not orbit |
-| 5 | Place it | the built post sits exactly where the ghost was |
+| 5 | Place it and finish building it | the built post sits exactly where the ghost was and stays a post (not a Door Frame) |
 | 6 | Compare with a stock stem pillar on the same tile | note where each sits (corner vs inside the tile); note what the post blocks (walls, a door frame next to it, a second post on top) |
 | 7 | Close and far away (LODs) | still one jamb, no full frame pops in, no floating lintel shadow |
 | 8 | Walk and jump where the lintel and the other jamb would be; bump into the post | you pass through the empty parts; the post itself blocks |
-| 9 | Save, quit to desktop, relaunch, load | the post is still there, same spot and look |
+| 9 | Save, quit to desktop, relaunch, load | the post is still there, same spot and look, still a post |
 
 Record per row: pass / fail and one line on what you saw (a screenshot of rows 3, 6 and 7 helps).
 If row 3 fails because the post sits in the middle of the tile or off the corner, say where it sat: the fix is one

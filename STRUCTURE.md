@@ -15,7 +15,7 @@ tooling and the living docs. No game assets, built paks or tool binaries are eve
 - `scripts/test/` - `solo-test.ps1`: automated solo launch smoke test with UE4SS off; restores afterwards. `backpack-solo.ps1`: owner-run backpack test wrapper (save backup, pak install/undo and save restore around `install-paks.ps1`; never launches the game).
 - `scripts/lib/` - `owner-run.ps1`: vendored logging and OK/FAILED plumbing the build and test scripts dot-source.
 - `tools/pak/` - `patch-qol.js` (declarative patch table, patcher, verifier), `transplant-bp.js` (patch table + in-place edits of the stock player BP, death pack and backpack UI chunks; its `ASSETS` table is the second patch table), `qol-values.json` (the hauling, radius, stack and backpack-slot numbers), `transplant-crosshair.js` + `crosshair-art.js` + `dxt.js` (the optional crosshair pak: in-place chunk edits, generated artwork, DXT5 mip locator).
-- `tools/pak/doorpost/` - `doorpost.js`: the DoorPost prototype's stock baseline asserts, JSON edits (post BP, post mesh, 4 table rows) and read-back asserts incl. the Zen import-map diff.
+- `tools/pak/doorpost/` - `doorpost.js`: the DoorPost prototype's stock baseline asserts, JSON edits (post BP, post LD, post mesh, 4 table rows) and read-back asserts incl. the Zen import-map diff.
 
 Ignored local data: `dist/`, `.tmp/` (build work dir, logs), `tools/bin/`, extracted assets, `.docket/`.
 
