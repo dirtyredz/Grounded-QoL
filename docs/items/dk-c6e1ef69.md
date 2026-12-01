@@ -5,8 +5,8 @@ created: 2026-12-01
 status: todo
 since: 2026-12-01
 area: test
-priority: P1
-rank: t
+priority: P2
+rank: zzzw
 parent:
 fixes: []
 blocked_by: []
