@@ -6,6 +6,7 @@ extender: two IoStore paks that change a handful of default values.
 | Change | Stock | With this mod |
 |---|---|---|
 | Hauling capacity (carry slots) | 5 | 20 |
+| Backpack (main inventory and chest backpack panel) | 40 slots, 4 rows | 50 slots, 5 rows (death pack 60) |
 | Grass Plank / Weed Stem storage | 24 / 21 | 40 / 40 |
 | Large Plank / Stem Pallet | 60 / 60 | 200 / 200 |
 | Storage radius (craft from nearby chests) | 2000 | 20000 |
@@ -23,7 +24,7 @@ Two pak sets, three files each (`.pak`, `.ucas`, `.utoc`):
 - `zzGroundedQoL_BP_P`: hauling capacity, the two radii and the 50-slot backpack (5 rows; the death pack holds 60),
   as patched copies of the stock player blueprint, death pack and backpack UI chunks.
 
-Every player in a multiplayer game must install the same two sets.
+Every player in a multiplayer game must install the same two sets. This matters most for the backpack: the slot count (MaxSize) is read per player and is not synced from the host, so a player without the paks stays at 40 slots and 4 rows.
 
 ## Install
 
@@ -47,10 +48,10 @@ files into `<GameDir>\Maine\Content\Paks` and verifies each by SHA256.
 powershell -File scripts\install\install-paks.ps1 -GameDir "<GameDir>" -Undo
 ```
 
-This deletes exactly the six `zzGroundedQoL*` files from `Paks`.
+This deletes exactly the six `zzGroundedQoL*` files from `Paks`. (From a repo checkout, `scripts\install\install-paks.ps1 -Undo` is the same command; add `-DryRun` to preview.)
 
 **Before uninstalling, empty backpack slots 41-50 into a chest.** The stock game has 40 slots; what happens to
-items left in 41-50 after removal is not yet measured (V6 in the backpack plan; the result goes here). All players
+items left in 41-50 after removal is not yet measured (check V6, see [docs/BACKPACK-TEST.md](docs/BACKPACK-TEST.md); the result goes here). All players
 remove the mod together.
 
 ## Optional: turn off depth of field and motion blur (per PC)
