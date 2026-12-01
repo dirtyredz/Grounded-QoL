@@ -56,6 +56,14 @@ const ASSETS = [
   { path: 'UI/UI_ItemEnhancementInterface', id: '26c95a1eaee958be', edits: [tag('OverlaySlot_11', 'Top', 'Float', 412, 412 + shift)] },
   { path: 'UI/UI_ItemDuplicator', id: 'f0d026d611a5cad5', edits: [tag('OverlaySlot_17', 'Top', 'Float', 412, 412 + shift)] },
   { path: 'UI/ResourceAnalyzer/UI_ResourceAnalyzer', id: 'c5c2ce53bc9f879a', edits: [tag('OverlaySlot_17', 'Top', 'Float', 412, 412 + shift)] },
+  // shared "medium" popup panel (Smithing, Resource Analyzer, and 8 other screens): a fixed 665 px panel, height-anchored at the
+  // screen centre (alignment 0.5: Top is the centre, Bottom the height). Grow it down by the shift: centre +shift/2, height +shift.
+  { path: 'UI/UI_PopupMediumBG', id: 'a8445ff98e930281', edits: [
+    tag('CanvasPanelSlot_3', 'Top', 'Float', -103.33333587646484, -103.33333587646484 + shift / 2), // BGInner
+    tag('CanvasPanelSlot_3', 'Bottom', 'Float', 659.3333129882812, 659.3333129882812 + shift),
+    tag('CanvasPanelSlot_4', 'Top', 'Float', -101.55554962158203, -101.55554962158203 + shift / 2), // InterfaceBorder
+    tag('CanvasPanelSlot_4', 'Bottom', 'Float', 664.888916015625, 664.888916015625 + shift),
+  ] },
   // chest/shared backpack panel: top-left anchored, so Bottom is the height of the scroll box and its two backdrops
   { path: 'UI/Container/UI_Container_BackpackSide', id: '9776fd889ac44a7c', edits: [
     tag('CanvasPanelSlot_3', 'Bottom', 'Float', 375, 375 + shift), // ScrollBox
