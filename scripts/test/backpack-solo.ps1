@@ -11,7 +11,7 @@
                     explicit save restore from a backup folder printed by -Full. The current
                     Saved Games\Grounded folder is renamed to Grounded.pre-restore-<stamp> (never deleted), then the backup is copied in.
   -Full FIRST copy the whole Saved Games\Grounded folder (and the currently installed zz*_P pak files) to
-  <repo>\.tmp\backpack-backups\<stamp>\, verify the copy (file count and bytes), log the path, then call
+  <NAS>\Backups\Steam Game Backups\Grounded\backpack-backups\<stamp>\ (local <repo>\.tmp\backpack-backups if the NAS is unreachable), verify the copy (file count and bytes), log the path, then call
   scripts\install\install-paks.ps1 -PakDir <set> for the real hash-verified pak copy. They refuse if Grounded is
   running, or if an earlier backup was never undone (run -Undo first, so the original paks are not overwritten in the backup).
   UE4SS must be off (dwmapi.dll absent or renamed); install-paks warns if it is present. Steam Cloud may re-sync
@@ -54,7 +54,15 @@ $exts = 'pak', 'ucas', 'utoc'
 $zzNames = 'zzGroundedQoL_P', 'zzGroundedQoL_BP_P'
 $paks = Join-Path $GameDir 'Maine\Content\Paks'
 $installer = Join-Path $script:RepoRoot 'scripts\install\install-paks.ps1'
-$backupRoot = Join-Path $script:RepoRoot '.tmp\backpack-backups'
+$nasName = 'Clan-Synology'
+try { [void][System.Net.Dns]::GetHostAddresses($nasName) } catch { $nasName = '192.168.1.115' }
+if (Test-Path -LiteralPath "\\$nasName\home") {
+  $backupRoot = "\\$nasName\home\Backups\Steam Game Backups\Grounded\backpack-backups"
+} else {
+  $backupRoot = Join-Path $script:RepoRoot '.tmp\backpack-backups'
+  Write-Log "WARNING: NAS unreachable; backups go to LOCAL $backupRoot (Grounded backups should live on the NAS)."
+}
+Write-Log "Backup root: $backupRoot"
 $psExe = (Get-Process -Id $PID).Path
 
 function Get-Tree([string]$Dir) {
