@@ -9,6 +9,7 @@ const fs = require('fs'), path = require('path'), cp = require('child_process');
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const out = arg('out'), name = arg('name', 'zzGroundedQoL_BP_P');
 const paks = arg('paks', 'C:\\Program Files (x86)\\Steam\\steamapps\\common\\Grounded\\Maine\\Content\\Paks');
+const check = process.argv.includes('--check'); // validate the patch table against the stock chunks only; writes no pak
 const retoc = arg('retoc', 'C:\\Tools\\grounded\\retoc.exe');
 const STUB = Buffer.from('CgAAAC4uLy4uLy4uLwAAAAAAAAAAAAAAAAABAAAAcgAAAAAAAAAIAAAAAAAAAAX+QFdTFm8SVVnnyaxVhlTxB8fpAQAAAHoAAAAAAAAABAAAAAAAAACQacp450UKKFFzQxs+UsXCUpnkcwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADhEm9aCwAAAAAAAAAAAAAAcgAAAAAAAACs6Ff8Bop5HKMkqZ44TwYp0YxsTQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', 'base64'); // empty .pak stub; identical for every container name
 const fail = (m) => { console.error('FAILED: ' + m); process.exit(2); };
@@ -75,6 +76,59 @@ const ASSETS = [
     tag('CanvasPanelSlot_0', 'Top', 'Float', 52.2099609375, 52.2099609375 + shift), // UI_ItemDescriptionBox
     tag('CanvasPanelSlot_17', 'Top', 'Float', 56, 56 + shift), // ItemDescription
   ] },
+  // station screens with their own backpack grid (instance override MaxRows 4) and their own layout. Pitch 90 px/row.
+  // Centre-anchored slots: Top is the centre, so grow Bottom (height) by the shift and move Top half of it. Values are exact stock float32.
+  // CanvasPanelSlot_0/1 names repeat inside Item Processing and Garden: patchAsset picks the one export holding the stock value.
+  { path: 'UI/UI_ItemProcessingInterface', id: '5a0f465ed911ed06', edits: [ // Drying Rack and other processing buildings
+    tag('PlayerInventoryGrid', 'MaxRows', 'Int', 4, rows),
+    tag('CanvasPanelSlot_1', 'Top', 'Float', 47.599998474121094, 47.599998474121094 + shift / 2), // SpecificBG
+    tag('CanvasPanelSlot_1', 'Bottom', 'Float', 370.20001220703125, 370.20001220703125 + shift),
+    tag('CanvasPanelSlot_11', 'Top', 'Float', -380, -380 - shift / 2), // PanelBox: cancels the canvas re-centre
+    tag('CanvasPanelSlot_0', 'Top', 'Float', 164, 164 + shift), // BottomButtonsHorizontalBox
+  ] },
+  { path: 'UI/UI_DisplayCase', id: 'b3d5c33d5178c002', edits: [
+    tag('PlayerInventoryGrid', 'MaxRows', 'Int', 4, rows),
+    tag('CanvasPanelSlot_8', 'Top', 'Float', 32, 32 + shift / 2), // GearText
+    tag('CanvasPanelSlot_0', 'Top', 'Float', 100, 100 + shift / 2), // GearHolder
+    tag('CanvasPanelSlot_11', 'Top', 'Float', 160, 160 + shift / 2), // UI_ItemDescriptionBox
+  ] },
+  { path: 'UI/UI_GardenInterface', id: 'a87555370489cf92', edits: [ // border is the shared UI_PopupMediumBG, grown above
+    tag('PlayerInventoryGrid', 'MaxRows', 'Int', 4, rows),
+    tag('CanvasPanelSlot_1', 'Top', 'Float', 47.77777862548828, 47.77777862548828 + shift / 2), // SpecificBG
+    tag('CanvasPanelSlot_1', 'Bottom', 'Float', 362.5555725097656, 362.5555725097656 + shift),
+    tag('CanvasPanelSlot_11', 'Top', 'Float', -326, -326 - shift / 2), // PanelBox
+    tag('CanvasPanelSlot_3', 'Top', 'Float', 116, 116 + shift), // GrowingBorder
+    tag('CanvasPanelSlot_13', 'Top', 'Float', 116, 116 + shift), // ReadyStartBorder
+    tag('CanvasPanelSlot_0', 'Top', 'Float', 116, 116 + shift), // HarvestBorder
+    tag('CanvasPanelSlot_7', 'Top', 'Float', 184, 184 + shift), // ReadyArrow
+  ] },
+  // Pet Home: grid in a flow VerticalBox, so MaxRows alone; details-vs-buttons overlap is unverified (see GOTCHAS)
+  { path: 'UI/PetHome/UI_PetHomeInterface', id: '48bd73028d3bafa1', edits: [tag('PlayerInventoryGrid', 'MaxRows', 'Int', 4, rows)] },
+  { path: 'UI/UI_ProductionInterface', id: '044e0b76cd72e93b', edits: [
+    tag('PlayerInventory', 'MaxRows', 'Int', 4, rows),
+    tag('CanvasPanelSlot_9', 'Top', 'Float', -49, -49 + shift / 2), // SpecificBG
+    tag('CanvasPanelSlot_9', 'Bottom', 'Float', 371, 371 + shift),
+    tag('CanvasPanelSlot_18', 'Top', 'Float', 180, 180 + shift), // Ingredients
+    tag('CanvasPanelSlot_13', 'Top', 'Float', 300, 300 + shift), // RetainerBox_0 (no-items text)
+  ] },
+  { path: 'UI/UI_RecycleInterface', id: 'c6fa4a908850587f', edits: [
+    tag('PlayerInventory', 'MaxRows', 'Int', 4, rows),
+    tag('CanvasPanelSlot_9', 'Top', 'Float', -127.37037658691406, -127.37037658691406 + shift / 2), // SpecificBG
+    tag('CanvasPanelSlot_9', 'Bottom', 'Float', 368.3333435058594, 368.3333435058594 + shift),
+    tag('CanvasPanelSlot_10', 'Top', 'Float', 70.22222137451172, 70.22222137451172 + shift), // DescBG: top moves, bottom edge stays
+    tag('CanvasPanelSlot_10', 'Bottom', 'Float', 287.36334228515625, 287.36334228515625 - shift),
+    tag('CanvasPanelSlot_17', 'Top', 'Float', 60, 60 + shift), // UI_ItemDescriptionBox
+  ] },
+  { path: 'UI/UI_WaftInterface', id: '4cd5a69704961429', edits: [
+    tag('PlayerInventory', 'MaxRows', 'Int', 4, rows),
+    tag('CanvasPanelSlot_9', 'Top', 'Float', -127.37037658691406, -127.37037658691406 + shift / 2), // SpecificBG
+    tag('CanvasPanelSlot_9', 'Bottom', 'Float', 368.3333435058594, 368.3333435058594 + shift),
+    tag('CanvasPanelSlot_10', 'Top', 'Float', 70.22222137451172, 70.22222137451172 + shift), // DescBG
+    tag('CanvasPanelSlot_10', 'Bottom', 'Float', 287.36334228515625, 287.36334228515625 - shift),
+    tag('CanvasPanelSlot_11', 'Top', 'Float', 72, 72 + shift), // SelectedItemName
+    tag('CanvasPanelSlot_12', 'Top', 'Float', 116, 116 + shift), // FactionName
+    tag('CanvasPanelSlot_16', 'Top', 'Float', 156, 156 + shift), // RageBox
+  ] },
 ];
 
 // ---- zen chunk mechanics ---------------------------------------------------------------------------------------
@@ -119,7 +173,11 @@ function patchAsset(a) {
   run('get', stockUtoc, a.id + '00000002', file);
   const stock = fs.readFileSync(file), b = Buffer.from(stock), z = parseZen(b), ranges = [];
   for (const e of a.edits) {
-    const hits = z.exps.filter((x) => x.name === e.exp);
+    let hits = z.exps.filter((x) => x.name === e.exp);
+    if (hits.length > 1) { // repeated slot names: keep only the export that holds the stock value
+      const want = e.from || tagPattern(z.names, e, e.base);
+      hits = hits.filter((x) => onlyOnce(b.subarray(x.pos, x.pos + x.size), want) >= 0);
+    }
     if (hits.length !== 1) fail(a.path + ' ' + e.exp + ': export matched ' + hits.length + ' times');
     const x = hits[0], reg = b.subarray(x.pos, x.pos + x.size);
     const from = e.from || tagPattern(z.names, e, e.base), to = e.to || tagPattern(z.names, e, e.val);
@@ -159,6 +217,7 @@ function storeEntries() {
 
 // ---- build ---------------------------------------------------------------------------------------------------
 ASSETS.forEach(patchAsset);
+if (check) { fs.rmSync(tmp, { recursive: true, force: true }); console.log('OK check: ' + ASSETS.length + ' packages, every edit matched stock exactly once'); process.exit(0); }
 const entries = storeEntries();
 const u = (n) => { const x = Buffer.alloc(4); x.writeUInt32LE(n); return x; };
 const mkHeader = (cidLE) => Buffer.concat([Buffer.from(cidLE, 'hex'), u(ASSETS.length), u(0), u(8), Buffer.from('000064c100000000', 'hex'),
