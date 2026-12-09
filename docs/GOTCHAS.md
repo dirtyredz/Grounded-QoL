@@ -19,6 +19,9 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
 | Main screen 5 rows | `UI/UI_InventoryInterface` | ubergraph `PopulateItemGrid(IntConst 4, IntConst 10)`; `CanvasPanelSlot_3` Top (centre, alignment 0.5: +45/row) and Bottom (height, +90/row); `CanvasPanelSlot_14` (description) and `_13` (hotpouch) Top +90/row | 4 rows; -232/360, -48, 268 |
 | Chest/shared backpack panel 5 rows | `UI/Container/UI_Container_BackpackSide` | `CanvasPanelSlot_3` (ScrollBox), `_4` (Darkener), `_5` (Background) Bottom (height, top-left anchor) +90/row, so the scroll box shows every row; `UI/Container/UI_ContainerInterface` `CanvasPanelSlot_0`/`_17` (description blocks) Top +90/row | 375, 372.87, 373; 52.21, 56 |
 | Shared backpack section 5 rows | `UI/UI_InventoryGridSection_Backpack` | `PlayerInventoryGrid.MaxRows` (Int) | 4 |
+| Station screens 5 rows (Smithing, Item Duplicator, Resource Analyzer) | `UI/UI_ItemEnhancementInterface` `OverlaySlot_11`; `UI/UI_ItemDuplicator` `OverlaySlot_17`; `UI/ResourceAnalyzer/UI_ResourceAnalyzer` `OverlaySlot_17` | Padding.Top (Float) of the Equipment/Hauling section under the shared backpack section, +90/row so it clears row 5 | 412 |
+| Station screens with their own grid, 5 rows | `UI/UI_ItemProcessingInterface` (Drying Rack), `UI_DisplayCase`, `UI_GardenInterface`, `PetHome/UI_PetHomeInterface`, `UI_ProductionInterface`, `UI_RecycleInterface`, `UI_WaftInterface` | grid `MaxRows` (Int; export `PlayerInventoryGrid`, or `PlayerInventory` on Production/Recycle/Waft) 4 -> rows, plus per-screen slot moves (BG height, panel Top, buttons/description/status blocks +90/row or +45/row for centre-anchored; DescBG height shrinks). Repeated `CanvasPanelSlot_N` names resolve to the export holding the stock value (`--check` proves one survivor). Pet Home is MaxRows only: details-vs-buttons overlap unknown until seen in game | 4; values in the table |
+| Shared medium popup panel +1 row (Smithing, Resource Analyzer; also 8 other screens) | `UI/UI_PopupMediumBG` `CanvasPanelSlot_3` (BGInner) and `_4` (InterfaceBorder): centre-anchored, alignment 0.5, so Top is the centre (+45/row) and Bottom the height (+90/row) | Top -103.33/-101.56, Bottom 659.33/664.89 |
 | Stack sizes x4 | `Blueprints/Global/GlobalItemData` | `StackSizes` (tag -> int map) | Default 10, Ammo 30, Single 1, Food 5, Resource 10, LargeResource 5, UpgradeStones 99 |
 
 - **Hauling is edited only in the BP.** -> The six `LD_SurvivalPlayerCharacter*` LiteData files also carry
@@ -33,7 +36,7 @@ Traps. Each: **trap -> why -> do instead.** Evidence is from Steam build 1824758
 - **The backpack count alone leaves slots 41+ hidden.** -> The main screen builds its grid from an IntConst rows
   argument and the shared section from `MaxRows`; neither reads `MaxSize`. -> Edit all three; `backpackSlots` in
   `qol-values.json` must stay a multiple of 10 (the transplant refuses otherwise). Station screens (display case,
-  garden, processing, pet home, production, recycle, waft) carry their own `MaxRows 4` and are not yet edited.
+  garden, processing/Drying Rack, pet home, production, recycle, waft) carry their own `MaxRows 4`; edited in the transplant table (see the station-grid row above). Pheromone Broadcaster has no override (class default 3) and is left alone.
 - **Zen export names drop the `_N` suffix into a number field.** -> `CanvasPanelSlot_3` is name `CanvasPanelSlot`
   with number 4 in the export map. -> The transplant rebuilds the legacy name (`name_(number-1)`) before matching.
 - **Small int values are not unique inside an export.** -> A bare `size 4 / index 0 / value 4` pattern can hit

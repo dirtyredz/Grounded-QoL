@@ -14,6 +14,10 @@ Each install first backs up `Saved Games\Grounded` and your currently installed 
 4. Fill slots 41-50 with distinct items, save, quit to the menu, reload the world: slots 41-50 still hold the same items. Then die with 50 items plus full gear: recover the pack at the death spot and confirm all 50 items and gear come back.
 5. Quit the game and run `-Undo`. If anything looks wrong (lost items, corrupt world), also run `-RestoreSaves` with the backup path printed in step 1.
 
+## Station screens (dk-0c4ac63f, dk-9b20806d)
+
+Pre-check without a build: `node toolspak	ransplant-bp.js --check --out .tmpcheck` must end `OK check: 22 packages`. In game, per screen check 5 rows, a background behind all of them, nothing overlapped, and an item in slot 41-50 can be selected: Drying Rack (header, background, Take All/Process/Close buttons below), Display Case (Gear label/slots, description), Garden (status banner shown), Pet Home (details vs bottom buttons, unknown), Production (Ingredients), Recycle (long item description fits), Waft (name/faction/rage). Gamepad focus into row 5 is untested.
+
 ## Commands (copy-paste)
 
 ```
